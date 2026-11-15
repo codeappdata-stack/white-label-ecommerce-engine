@@ -1,3 +1,5 @@
+export type BillingMode = 'with_bill' | 'without_bill';
+
 export interface TenantTheme {
   primaryColor: string;       // Primary brand color (e.g. #c91f31)
   primaryGradient?: string;   // Secondary gradient tone (e.g. #ff777f)
@@ -22,8 +24,8 @@ export interface TenantContact {
 export interface TenantSupabaseConfig {
   url: string;
   anonKey: string;
-  serviceRoleKey?: string;    // Only available server-side or in local scripts
-  storageBucket?: string;     // Defaults to 'product-media'
+  serviceRoleKey?: string;
+  storageBucket?: string;
 }
 
 export interface TenantFirebaseConfig {
@@ -42,12 +44,12 @@ export interface TenantStoreSettings {
 }
 
 export interface TenantConfig {
-  id: string;                 // Tenant slug: 'havery-gold'
-  brandName: string;          // "Havery Gold"
-  tagline: string;            // "Electrical products store"
-  androidPackageId: string;   // "com.haverygold.app"
-  version: string;            // "1.0.0"
-  buildNumber: number;        // 1
+  id: string;
+  brandName: string;
+  tagline: string;
+  androidPackageId: string;
+  version: string;
+  buildNumber: number;
   theme: TenantTheme;
   contact: TenantContact;
   supabase: TenantSupabaseConfig;
@@ -68,16 +70,17 @@ export interface Category {
 
 export interface Product {
   id: string;
-  code: string;               // e.g. "H4PG"
+  code: string;
   categoryId: string;
   categoryName?: string;
-  name: string;               // e.g. "4 Way"
+  name: string;
   description?: string;
-  listPrice: number;          // Base price before discount
-  discountPct: number;        // Product discount % (default: 0)
-  gstRate: number;            // Applicable GST % (default: 18)
-  icon?: string;              // Fallback glyph/icon
-  images: string[];           // Array of Supabase public or signed URLs
+  listPrice: number;
+  discountPct: number;              // Default / With Bill discount %
+  withoutBillDiscountPct?: number;  // Without Bill discount % (defaults to discountPct)
+  gstRate: number;                  // 18%
+  icon?: string;
+  images: string[];
   stockQty: number;
   isActive: boolean;
   sortOrder: number;
@@ -86,28 +89,31 @@ export interface Product {
 }
 
 export interface CalculatedPricing {
+  billingMode: BillingMode;
   listPrice: number;
   discountPct: number;
-  netPrice: number;           // listPrice - (listPrice * discountPct / 100)
-  gstRate: number;
-  gstAmount: number;          // netPrice * (gstRate / 100)
-  finalPrice: number;         // netPrice + gstAmount
+  netPrice: number;
+  gstRate: number;                  // 18 if with_bill, 0 if without_bill
+  gstAmount: number;                // tax amount if with_bill, 0 if without_bill
+  finalPrice: number;               // netPrice + gstAmount
 }
 
 export interface CartItem {
   product: Product;
   quantity: number;
-  customDiscountPct?: number; // User or negotiated discount rate
+  billingMode: BillingMode;
+  customDiscountPct?: number;
 }
 
 export interface CartSummary {
+  billingMode: BillingMode;
   itemsCount: number;
   totalQuantity: number;
   totalListPrice: number;
   totalDiscount: number;
-  subtotal: number;           // Net price after discount
-  gstTotal: number;           // Total GST at 18%
-  grandTotal: number;         // Subtotal + GST Total
+  subtotal: number;
+  gstTotal: number;                 // 0 if without_bill
+  grandTotal: number;
 }
 
 export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -118,6 +124,7 @@ export interface OrderItem {
   productName: string;
   categoryName: string;
   quantity: number;
+  billingMode: BillingMode;
   listPrice: number;
   discountPct: number;
   netPrice: number;
@@ -130,9 +137,12 @@ export interface Order {
   id: string;
   orderNumber: string;
   tenantId: string;
+  billingMode: BillingMode;
   customerName: string;
   customerPhone: string;
   customerAddress: string;
+  customerGstin?: string;
+  recipientWhatsappNumber: string;
   items: OrderItem[];
   subtotal: number;
   gstTotal: number;

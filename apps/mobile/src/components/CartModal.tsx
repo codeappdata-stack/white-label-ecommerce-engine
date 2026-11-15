@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import {
   CartItem,
+  BillingMode,
   calculateCartTotals,
   calculateItemPricing,
   formatCurrency,
@@ -27,6 +28,8 @@ interface CartModalProps {
   visible: boolean;
   onClose: () => void;
   cart: CartItem[];
+  globalBillingMode: BillingMode;
+  onUpdateBillingMode: (mode: BillingMode) => void;
   onUpdateQuantity: (productId: string, quantity: number) => void;
   onClearCart: () => void;
 }
@@ -35,21 +38,46 @@ export const CartModal: React.FC<CartModalProps> = ({
   visible,
   onClose,
   cart,
+  globalBillingMode,
+  onUpdateBillingMode,
   onUpdateQuantity,
   onClearCart,
 }) => {
   const { theme, brandName, whatsappNumber, currencySymbol } = useTenantTheme();
+
+  // Billing mode applied to checkout
+  const [cartBillingMode, setCartBillingMode] = useState<BillingMode>(globalBillingMode);
+
+  // Recipient WhatsApp number - Customer decides who receives the order!
+  const [recipientNumber, setRecipientNumber] = useState<string>(whatsappNumber);
+
+  // Customer Details
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerGstin, setCustomerGstin] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const totals = calculateCartTotals(cart, 18);
+  const isWithBill = cartBillingMode === 'with_bill';
+  const totals = calculateCartTotals(cart, 18, cartBillingMode);
+
+  const handleModeChange = (mode: BillingMode) => {
+    setCartBillingMode(mode);
+    onUpdateBillingMode(mode);
+  };
 
   const handleCheckoutWhatsApp = async () => {
     if (cart.length === 0) {
       Alert.alert('Cart Empty', 'Please add items to your cart before proceeding.');
+      return;
+    }
+
+    if (!recipientNumber.trim() || recipientNumber.replace(/[^0-9]/g, '').length < 10) {
+      Alert.alert(
+        'Invalid Recipient',
+        'Please enter a valid 10-15 digit WhatsApp number to send the order to.'
+      );
       return;
     }
 
@@ -63,7 +91,8 @@ export const CartModal: React.FC<CartModalProps> = ({
         const pricing = calculateItemPricing(
           item.product.listPrice,
           item.customDiscountPct ?? item.product.discountPct,
-          item.product.gstRate || 18
+          item.product.gstRate || 18,
+          cartBillingMode
         );
         return {
           productId: item.product.id,
@@ -82,7 +111,7 @@ export const CartModal: React.FC<CartModalProps> = ({
     });
 
     if (!validationResult.success) {
-      const firstError = validationResult.error.errors[0]?.message || 'Please check form fields.';
+      const firstError = validationResult.error.errors[0]?.message || 'Please check required fields.';
       Alert.alert('Incomplete Details', firstError);
       return;
     }
@@ -93,9 +122,12 @@ export const CartModal: React.FC<CartModalProps> = ({
     const orderPayload = {
       orderNumber,
       tenantId: brandName.toLowerCase().replace(/\s+/g, '-'),
+      billingMode: cartBillingMode,
       customerName,
       customerPhone,
       customerAddress,
+      customerGstin,
+      recipientWhatsappNumber: recipientNumber,
       items: validationResult.data.items,
       subtotal: totals.subtotal,
       gstTotal: totals.gstTotal,
@@ -105,16 +137,18 @@ export const CartModal: React.FC<CartModalProps> = ({
 
     try {
       // 1. Submit to Supabase
-      await submitOrder(orderPayload);
+      await submitOrder(orderPayload as any);
 
       // 2. Format WhatsApp Message
       const message = buildWhatsAppOrderMessage({
         brandName,
         orderNumber,
+        billingMode: cartBillingMode,
         customerName,
         customerPhone,
         customerAddress,
-        items: validationResult.data.items,
+        customerGstin,
+        items: validationResult.data.items as any,
         subtotal: totals.subtotal,
         gstTotal: totals.gstTotal,
         grandTotal: totals.grandTotal,
@@ -122,8 +156,8 @@ export const CartModal: React.FC<CartModalProps> = ({
         notes: orderNotes,
       });
 
-      // 3. Launch WhatsApp
-      const waUrl = buildWhatsAppLink(whatsappNumber, message);
+      // 3. Launch WhatsApp to customer's chosen recipient number
+      const waUrl = buildWhatsAppLink(recipientNumber, message);
       const supported = await Linking.canOpenURL(waUrl);
 
       if (supported) {
@@ -168,12 +202,50 @@ export const CartModal: React.FC<CartModalProps> = ({
               </View>
             ) : (
               <>
-                {/* Cart Items List */}
+                {/* 1. Global Billing Mode Selector in Cart */}
+                <View style={styles.billingSection}>
+                  <Text style={styles.billingSectionLabel}>Select Order Billing Type:</Text>
+                  <View style={[styles.billingToggle, { borderColor: theme.borderColor }]}>
+                    <TouchableOpacity
+                      style={[
+                        styles.billingOption,
+                        isWithBill && { backgroundColor: theme.primaryColor },
+                      ]}
+                      onPress={() => handleModeChange('with_bill')}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.billingOptionText, isWithBill && styles.billingActiveText]}>
+                        🧾 With GST Bill (Tax Invoice)
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.billingOption,
+                        !isWithBill && { backgroundColor: '#0f766e' },
+                      ]}
+                      onPress={() => handleModeChange('without_bill')}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.billingOptionText, !isWithBill && styles.billingActiveText]}>
+                        📄 Without Bill (Estimate)
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.billingHint}>
+                    {isWithBill
+                      ? '✓ Includes 18% GST invoice breakdown for official input tax credit.'
+                      : '✓ Cash / estimate rate. Strictly no GST tax added.'}
+                  </Text>
+                </View>
+
+                {/* 2. Cart Items List */}
                 {cart.map((item) => {
                   const pricing = calculateItemPricing(
                     item.product.listPrice,
                     item.customDiscountPct ?? item.product.discountPct,
-                    item.product.gstRate || 18
+                    item.product.gstRate || 18,
+                    cartBillingMode
                   );
 
                   return (
@@ -183,12 +255,21 @@ export const CartModal: React.FC<CartModalProps> = ({
                           {item.product.categoryName} — {item.product.name}
                         </Text>
                         <Text style={styles.itemMeta}>Code: {item.product.code}</Text>
-                        <Text style={styles.itemRate}>
-                          List: {formatCurrency(pricing.listPrice, currencySymbol)} − Disc {pricing.discountPct}% = {formatCurrency(pricing.netPrice, currencySymbol)}
-                        </Text>
-                        <Text style={styles.itemGst}>
-                          + GST ({pricing.gstRate}%): {formatCurrency(pricing.gstAmount, currencySymbol)} = {formatCurrency(pricing.finalPrice, currencySymbol)}/unit
-                        </Text>
+
+                        {isWithBill ? (
+                          <>
+                            <Text style={styles.itemRate}>
+                              List: {formatCurrency(pricing.listPrice, currencySymbol)} − Disc {pricing.discountPct}% = Net {formatCurrency(pricing.netPrice, currencySymbol)}
+                            </Text>
+                            <Text style={styles.itemTax}>
+                              + GST (18% Tax): {formatCurrency(pricing.gstAmount, currencySymbol)} | Total: {formatCurrency(pricing.finalPrice, currencySymbol)}
+                            </Text>
+                          </>
+                        ) : (
+                          <Text style={styles.itemWithoutTax}>
+                            List: {formatCurrency(pricing.listPrice, currencySymbol)} − Disc {pricing.discountPct}% = {formatCurrency(pricing.finalPrice, currencySymbol)}/unit
+                          </Text>
+                        )}
                       </View>
 
                       {/* Quantity Stepper */}
@@ -211,27 +292,70 @@ export const CartModal: React.FC<CartModalProps> = ({
                   );
                 })}
 
-                {/* Bill Summary */}
+                {/* 3. Price Breakdown */}
                 <View style={[styles.summaryBox, { borderColor: theme.borderColor }]}>
-                  <Text style={styles.summaryTitle}>Price Breakdown</Text>
+                  <Text style={styles.summaryTitle}>
+                    Price Breakdown ({isWithBill ? 'With GST Bill' : 'Without Bill'})
+                  </Text>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryLabel}>Subtotal after discount:</Text>
                     <Text style={styles.summaryValue}>{formatCurrency(totals.subtotal, currencySymbol)}</Text>
                   </View>
-                  <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>GST (18% Total):</Text>
-                    <Text style={styles.summaryValue}>{formatCurrency(totals.gstTotal, currencySymbol)}</Text>
-                  </View>
+
+                  {isWithBill ? (
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>GST (18% Tax Total):</Text>
+                      <Text style={[styles.summaryValue, { color: '#0284c7' }]}>
+                        +{formatCurrency(totals.gstTotal, currencySymbol)}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Tax Amount:</Text>
+                      <Text style={[styles.summaryValue, { color: '#059669' }]}>₹0.00 (No Tax)</Text>
+                    </View>
+                  )}
+
                   <View style={[styles.summaryRow, styles.summaryTotalRow]}>
-                    <Text style={[styles.summaryTotalLabel, { color: theme.textColor }]}>Total including GST:</Text>
-                    <Text style={[styles.summaryTotalValue, { color: theme.primaryColor }]}>
+                    <Text style={[styles.summaryTotalLabel, { color: theme.textColor }]}>
+                      {isWithBill ? 'Total including GST:' : 'Total Amount (No Tax):'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.summaryTotalValue,
+                        { color: isWithBill ? theme.primaryColor : '#0f766e' },
+                      ]}
+                    >
                       {formatCurrency(totals.grandTotal, currencySymbol)}
                     </Text>
                   </View>
                 </View>
 
-                {/* Customer Checkout Details */}
+                {/* 4. WhatsApp Recipient (Customer decides who to send to) */}
                 <View style={styles.formContainer}>
+                  <Text style={styles.formTitle}>📲 Where Should This Order Go?</Text>
+                  <Text style={styles.fieldHelpText}>
+                    Enter the WhatsApp number of your sales agent, manager, or store hotline:
+                  </Text>
+                  <View style={styles.recipientRow}>
+                    <TextInput
+                      style={[styles.input, { flex: 1, marginBottom: 0, borderColor: theme.borderColor }]}
+                      placeholder="WhatsApp Recipient Number (e.g. 9876543210)"
+                      keyboardType="phone-pad"
+                      value={recipientNumber}
+                      onChangeText={setRecipientNumber}
+                    />
+                    <TouchableOpacity
+                      style={styles.defaultChip}
+                      onPress={() => setRecipientNumber(whatsappNumber)}
+                    >
+                      <Text style={styles.defaultChipText}>Reset to Store</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* 5. Customer Delivery Details */}
+                <View style={[styles.formContainer, { marginTop: 12 }]}>
                   <Text style={styles.formTitle}>Customer Delivery Details</Text>
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
@@ -241,11 +365,22 @@ export const CartModal: React.FC<CartModalProps> = ({
                   />
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
-                    placeholder="WhatsApp Phone Number (e.g. 9876543210) *"
+                    placeholder="Customer WhatsApp Number *"
                     keyboardType="phone-pad"
                     value={customerPhone}
                     onChangeText={setCustomerPhone}
                   />
+
+                  {isWithBill && (
+                    <TextInput
+                      style={[styles.input, { borderColor: theme.borderColor }]}
+                      placeholder="GSTIN Number (Optional for Tax Invoice)"
+                      autoCapitalize="characters"
+                      value={customerGstin}
+                      onChangeText={setCustomerGstin}
+                    />
+                  )}
+
                   <TextInput
                     style={[styles.input, styles.textArea, { borderColor: theme.borderColor }]}
                     placeholder="Delivery Address / City *"
@@ -256,7 +391,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                   />
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
-                    placeholder="Optional order notes or GST number"
+                    placeholder="Optional order notes or instructions"
                     value={orderNotes}
                     onChangeText={setOrderNotes}
                   />
@@ -269,7 +404,10 @@ export const CartModal: React.FC<CartModalProps> = ({
           {cart.length > 0 && (
             <View style={[styles.footer, { borderTopColor: theme.borderColor }]}>
               <TouchableOpacity
-                style={[styles.orderButton, { backgroundColor: theme.primaryColor }]}
+                style={[
+                  styles.orderButton,
+                  { backgroundColor: isWithBill ? theme.primaryColor : '#0f766e' },
+                ]}
                 onPress={handleCheckoutWhatsApp}
                 disabled={isSubmitting}
                 activeOpacity={0.85}
@@ -278,10 +416,13 @@ export const CartModal: React.FC<CartModalProps> = ({
                   <ActivityIndicator color="#ffffff" />
                 ) : (
                   <Text style={styles.orderButtonText}>
-                    💬 PLACE ORDER VIA WHATSAPP ({formatCurrency(totals.grandTotal, currencySymbol)})
+                    💬 SEND ORDER VIA WHATSAPP ({formatCurrency(totals.grandTotal, currencySymbol)})
                   </Text>
                 )}
               </TouchableOpacity>
+              <Text style={styles.footerRecipientNotice}>
+                Sending to: +{recipientNumber.replace(/[^0-9]/g, '')} • {isWithBill ? 'With Bill' : 'Without Bill'}
+              </Text>
             </View>
           )}
         </View>
@@ -300,7 +441,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '90%',
+    maxHeight: '92%',
   },
   header: {
     flexDirection: 'row',
@@ -341,6 +482,48 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#64748b',
   },
+  billingSection: {
+    marginBottom: 14,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  billingSectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  billingToggle: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+  },
+  billingOption: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  billingOptionText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  billingActiveText: {
+    color: '#ffffff',
+    fontWeight: '800',
+  },
+  billingHint: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 6,
+    lineHeight: 14,
+  },
   itemCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -365,10 +548,17 @@ const styles = StyleSheet.create({
     color: '#334155',
     marginTop: 3,
   },
-  itemGst: {
+  itemTax: {
     fontSize: 11,
     color: '#0284c7',
     marginTop: 2,
+    fontWeight: '600',
+  },
+  itemWithoutTax: {
+    fontSize: 11,
+    color: '#0f766e',
+    marginTop: 3,
+    fontWeight: '600',
   },
   stepper: {
     flexDirection: 'row',
@@ -429,11 +619,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   summaryTotalLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
   },
   summaryTotalValue: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
   },
   formContainer: {
@@ -442,8 +632,32 @@ const styles = StyleSheet.create({
   formTitle: {
     fontSize: 13,
     fontWeight: '700',
-    marginBottom: 10,
+    marginBottom: 6,
     color: '#334155',
+  },
+  fieldHelpText: {
+    fontSize: 11,
+    color: '#64748b',
+    marginBottom: 6,
+  },
+  recipientRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  defaultChip: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+  },
+  defaultChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
   },
   input: {
     borderWidth: 1,
@@ -470,8 +684,14 @@ const styles = StyleSheet.create({
   },
   orderButtonText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     letterSpacing: 0.5,
+  },
+  footerRecipientNotice: {
+    textAlign: 'center',
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 6,
   },
 });
