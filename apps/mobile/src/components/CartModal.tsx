@@ -30,7 +30,7 @@ interface CartModalProps {
   cart: CartItem[];
   globalBillingMode: BillingMode;
   onUpdateBillingMode: (mode: BillingMode) => void;
-  onUpdateQuantity: (productId: string, quantity: number) => void;
+  onUpdateQuantity: (productId: string, billingMode: BillingMode, quantity: number) => void;
   onClearCart: () => void;
 }
 
@@ -170,7 +170,7 @@ export const CartModal: React.FC<CartModalProps> = ({
           'Could not open WhatsApp directly. Please ensure WhatsApp is installed on your device.'
         );
       }
-    } catch (err: any) {
+    } catch {
       Alert.alert('Notice', 'Order placed. Opening WhatsApp...');
     } finally {
       setIsSubmitting(false);
@@ -239,8 +239,8 @@ export const CartModal: React.FC<CartModalProps> = ({
                   </Text>
                 </View>
 
-                {/* 2. Cart Items List */}
-                {cart.map((item) => {
+                {/* 2. Cart Items List with Guaranteed Unique Key */}
+                {cart.map((item, index) => {
                   const pricing = calculateItemPricing(
                     item.product.listPrice,
                     item.customDiscountPct ?? item.product.discountPct,
@@ -248,8 +248,10 @@ export const CartModal: React.FC<CartModalProps> = ({
                     cartBillingMode
                   );
 
+                  const uniqueItemKey = `${item.product.id}-${item.billingMode}-${index}`;
+
                   return (
-                    <View key={item.product.id} style={[styles.itemCard, { borderColor: theme.borderColor }]}>
+                    <View key={uniqueItemKey} style={[styles.itemCard, { borderColor: theme.borderColor }]}>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.itemName, { color: theme.textColor }]}>
                           {item.product.categoryName} — {item.product.name}
@@ -276,14 +278,14 @@ export const CartModal: React.FC<CartModalProps> = ({
                       <View style={styles.stepper}>
                         <TouchableOpacity
                           style={[styles.stepBtn, { borderColor: theme.borderColor }]}
-                          onPress={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
+                          onPress={() => onUpdateQuantity(item.product.id, item.billingMode, item.quantity - 1)}
                         >
                           <Text style={styles.stepBtnText}>−</Text>
                         </TouchableOpacity>
                         <Text style={styles.stepQty}>{item.quantity}</Text>
                         <TouchableOpacity
                           style={[styles.stepBtn, { borderColor: theme.borderColor }]}
-                          onPress={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
+                          onPress={() => onUpdateQuantity(item.product.id, item.billingMode, item.quantity + 1)}
                         >
                           <Text style={styles.stepBtnText}>+</Text>
                         </TouchableOpacity>

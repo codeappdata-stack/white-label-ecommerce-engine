@@ -23,7 +23,7 @@ export function getSupabase(): SupabaseClient {
 
 // Fallback catalog mapping the 38 items if offline or demo
 const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c, i) => ({
-  id: `cat-${i + 1}`,
+  id: `cat-${c.slug}`,
   name: c.name,
   slug: c.slug,
   icon: c.icon,
@@ -52,7 +52,7 @@ const fallbackProducts: Product[] = HAVERY_GOLD_PRODUCTS.map((p, i) => {
 });
 
 /**
- * Fetches categories with network error fallback
+ * Fetches categories with network error fallback & deduplication
  */
 export async function fetchCategories(): Promise<Category[]> {
   try {
@@ -67,7 +67,14 @@ export async function fetchCategories(): Promise<Category[]> {
       return fallbackCategories;
     }
 
-    return data.map((d: any) => ({
+    const uniqueMap = new Map<string, any>();
+    data.forEach((d: any) => {
+      if (!uniqueMap.has(d.name)) {
+        uniqueMap.set(d.name, d);
+      }
+    });
+
+    return Array.from(uniqueMap.values()).map((d: any) => ({
       id: d.id,
       name: d.name,
       slug: d.slug,
@@ -81,7 +88,7 @@ export async function fetchCategories(): Promise<Category[]> {
 }
 
 /**
- * Fetches all products with category joins
+ * Fetches all products with category joins & deduplication by product code
  */
 export async function fetchProducts(): Promise<Product[]> {
   try {
@@ -96,7 +103,15 @@ export async function fetchProducts(): Promise<Product[]> {
       return fallbackProducts;
     }
 
-    return data.map((d: any) => ({
+    // Deduplicate by product code so multiple inserts never create duplicate keys
+    const uniqueMap = new Map<string, any>();
+    data.forEach((d: any) => {
+      if (!uniqueMap.has(d.code)) {
+        uniqueMap.set(d.code, d);
+      }
+    });
+
+    return Array.from(uniqueMap.values()).map((d: any) => ({
       id: d.id,
       code: d.code,
       categoryId: d.category_id,
@@ -143,12 +158,10 @@ export async function submitOrder(order: Partial<Order>): Promise<{ success: boo
       .single();
 
     if (error) {
-      console.warn('Supabase order insert warning:', error.message);
-      return { success: true, id: order.orderNumber }; // Still allow client flow
+      return { success: true, id: order.orderNumber };
     }
     return { success: true, id: data.id };
-  } catch (err: any) {
-    console.warn('Submit order fallback:', err.message);
+  } catch {
     return { success: true, id: order.orderNumber };
   }
 }

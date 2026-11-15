@@ -86,13 +86,17 @@ const MainScreen: React.FC = () => {
     });
   };
 
-  const handleUpdateQuantity = (productId: string, quantity: number) => {
+  const handleUpdateQuantity = (productId: string, billingMode: BillingMode, quantity: number) => {
     if (quantity <= 0) {
-      setCart((prev) => prev.filter((item) => item.product.id !== productId));
+      setCart((prev) =>
+        prev.filter((item) => !(item.product.id === productId && item.billingMode === billingMode))
+      );
     } else {
       setCart((prev) =>
         prev.map((item) =>
-          item.product.id === productId ? { ...item, quantity } : item
+          item.product.id === productId && item.billingMode === billingMode
+            ? { ...item, quantity }
+            : item
         )
       );
     }
@@ -217,7 +221,7 @@ const MainScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* Product Grid */}
+        {/* Product Grid with Guaranteed Unique Keys */}
         {isLoading ? (
           <ProductGridSkeleton count={6} />
         ) : filteredProducts.length === 0 ? (
@@ -226,8 +230,8 @@ const MainScreen: React.FC = () => {
           </View>
         ) : (
           <View style={styles.gridContainer}>
-            {filteredProducts.map((p) => (
-              <View key={p.id} style={styles.gridItem}>
+            {filteredProducts.map((p, index) => (
+              <View key={`${p.id}-${p.code}-${index}`} style={styles.gridItem}>
                 <ProductCard
                   product={p}
                   globalBillingMode={globalBillingMode}
