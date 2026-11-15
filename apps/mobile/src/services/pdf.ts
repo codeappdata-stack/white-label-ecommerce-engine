@@ -1,7 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system';
-import { Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import { BillingMode, OrderItem, formatCurrency } from '@hg/core';
 
 export interface GeneratePdfParams {
@@ -166,7 +165,7 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
       font-size: 12px;
     }
     .totals-table {
-      width: 45%;
+      width: 48%;
       margin-left: auto;
       border-collapse: collapse;
       margin-bottom: 25px;
@@ -222,10 +221,10 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
       <td class="meta-col" style="border-left: 1px solid #e2e8f0;">
         <div class="meta-label">Billing Terms:</div>
         <div class="meta-value" style="color: ${badgeColor};">
-          ${isWithBill ? 'With GST Tax Invoice (18%)' : 'Without Bill (Commercial Estimate)'}
+          ${isWithBill ? 'With GST Tax Invoice (18% Included)' : 'Without Bill (Commercial Estimate)'}
         </div>
         <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
-          ${isWithBill ? 'Official input tax credit invoice breakdown included.' : 'Direct estimate pricing. Strictly no GST added.'}
+          ${isWithBill ? 'Inclusive GST calculation: Rate = Base Rate + 18% GST (No addition on top).' : 'Direct commercial estimate rate. No tax added.'}
         </div>
         ${params.notes ? `<div style="font-size: 11px; margin-top: 6px;"><strong>Note:</strong> ${params.notes}</div>` : ''}
       </td>
@@ -240,8 +239,7 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
         <th style="width: 50px; text-align: center;">Qty</th>
         <th style="width: 80px; text-align: right;">List</th>
         <th style="width: 60px; text-align: center;">Disc</th>
-        <th style="width: 80px; text-align: right;">Net Rate</th>
-        ${isWithBill ? '<th style="width: 80px; text-align: right;">GST (18%)</th>' : ''}
+        ${isWithBill ? '<th style="width: 85px; text-align: right;">Base Rate</th><th style="width: 85px; text-align: right;">18% GST</th>' : ''}
         <th style="width: 90px; text-align: right;">Total</th>
       </tr>
     </thead>
@@ -251,22 +249,22 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
   </table>
 
   <table class="totals-table">
-    <tr>
-      <td>Subtotal after discount:</td>
-      <td style="text-align: right; font-weight: bold;">${formatCurrency(params.subtotal, symbol)}</td>
-    </tr>
     ${
       isWithBill
         ? `
       <tr>
-        <td style="color: #0284c7;">GST Total (18% Tax):</td>
+        <td>Taxable Base Amount:</td>
+        <td style="text-align: right; font-weight: bold;">${formatCurrency(params.subtotal, symbol)}</td>
+      </tr>
+      <tr>
+        <td style="color: #0284c7;">GST (18% Tax):</td>
         <td style="text-align: right; font-weight: bold; color: #0284c7;">+${formatCurrency(params.gstTotal, symbol)}</td>
       </tr>
     `
         : `
       <tr>
-        <td style="color: #059669;">Tax Amount:</td>
-        <td style="text-align: right; color: #059669;">₹0.00 (No Tax)</td>
+        <td>Subtotal Amount:</td>
+        <td style="text-align: right; font-weight: bold;">${formatCurrency(params.subtotal, symbol)}</td>
       </tr>
     `
     }
@@ -278,7 +276,7 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
 
   <div class="footer">
     <div><strong>${params.brandName}</strong> • Official White-Label Catalog System</div>
-    <div>Thank you for your order! Our team will contact you directly on +${params.customerPhone} for fulfillment.</div>
+    <div>Thank you for your order! Admin will contact you directly on +${params.customerPhone} for delivery coordination.</div>
   </div>
 </body>
 </html>
@@ -286,47 +284,50 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
 }
 
 /**
- * Generates the PDF file, copies it to shareable storage, and opens native WhatsApp / System share sheet
+ * Generates the PDF file and opens native share sheet with guaranteed valid file:// URI
  */
 export async function generateAndShareOrderPdf(params: GeneratePdfParams): Promise<void> {
   const html = buildOrderHtml(params);
 
-  // 1. Generate PDF file via expo-print
+  // 1. Generate PDF file via expo-print (creates a valid file in cache)
   const { uri } = await Print.printToFileAsync({
     html,
     base64: false,
   });
 
-  // 2. Prepare persistent, shareable path in document/cache directory
-  const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
-  const cleanOrderNum = params.orderNumber.replace(/[^a-zA-Z0-9_-]/g, '');
-  const destinationFilename = `${params.brandName.replace(/\s+/g, '-')}-Order-${cleanOrderNum}.pdf`;
-  const destinationUri = `${baseDir}${destinationFilename}`;
+  let fileToShare = uri;
 
-  // Copy to safe shareable location so FileProvider has full read access
+  // 2. Try copying to a human-readable filename in cacheDirectory
   try {
-    await FileSystem.copyAsync({
-      from: uri,
-      to: destinationUri,
-    });
-  } catch (copyErr) {
-    console.warn('FileSystem copy fallback:', copyErr);
-  }
+    const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+    if (baseDir) {
+      const cleanOrderNum = params.orderNumber.replace(/[^a-zA-Z0-9_-]/g, '');
+      const cleanBrand = params.brandName.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const destinationUri = `${baseDir}${cleanBrand}_Order_${cleanOrderNum}.pdf`;
 
-  // 3. Resolve Content URI on Android (converts file:/// to content:// for FileProvider)
-  let shareTarget = destinationUri;
-  if (Platform.OS === 'android') {
-    try {
-      shareTarget = await FileSystem.getContentUriAsync(destinationUri);
-    } catch {
-      shareTarget = destinationUri;
+      await FileSystem.copyAsync({
+        from: uri,
+        to: destinationUri,
+      });
+
+      const fileInfo = await FileSystem.getInfoAsync(destinationUri);
+      if (fileInfo.exists) {
+        fileToShare = destinationUri;
+      }
     }
+  } catch {
+    // If copying fails, fallback safely to the original valid uri from printToFileAsync
+    fileToShare = uri;
   }
 
-  // 4. Open native sharing (allows choosing WhatsApp directly)
+  // Ensure file:// scheme is present (required by ExpoSharing on Android)
+  if (!fileToShare.startsWith('file://')) {
+    fileToShare = `file://${fileToShare}`;
+  }
+
   const isAvailable = await Sharing.isAvailableAsync();
   if (isAvailable) {
-    await Sharing.shareAsync(shareTarget, {
+    await Sharing.shareAsync(fileToShare, {
       mimeType: 'application/pdf',
       dialogTitle: `${params.brandName} Order #${params.orderNumber}`,
       UTI: 'com.adobe.pdf',

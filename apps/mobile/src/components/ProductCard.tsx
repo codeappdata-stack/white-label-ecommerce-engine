@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import { Product, BillingMode, calculateItemPricing, formatCurrency } from '@hg/core';
 import { LazyImage } from './LazyImage';
@@ -6,28 +6,26 @@ import { useTenantTheme } from '../theme/TenantThemeProvider';
 
 interface ProductCardProps {
   product: Product;
-  globalBillingMode: BillingMode;
+  billingMode: BillingMode;
   onAddToCart: (product: Product, customDiscountPct: number, billingMode: BillingMode) => void;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({
+export const ProductCard = memo<ProductCardProps>(({
   product,
-  globalBillingMode,
+  billingMode,
   onAddToCart,
 }) => {
   const { theme, currencySymbol } = useTenantTheme();
 
-  // Local billing mode defaults to global, but customer can toggle per item
-  const [billingMode, setBillingMode] = useState<BillingMode>(globalBillingMode);
-  const [withBillDiscount, setWithBillDiscount] = useState<string>(product.discountPct.toString());
-  const [withoutBillDiscount, setWithoutBillDiscount] = useState<string>(
-    (product.withoutBillDiscountPct !== undefined ? product.withoutBillDiscountPct : product.discountPct).toString()
+  // Custom discount % (defaults to product.discountPct or 0)
+  const [discountStr, setDiscountStr] = useState<string>(
+    product.discountPct > 0 ? product.discountPct.toString() : ''
   );
 
   const isWithBill = billingMode === 'with_bill';
-  const currentDiscountStr = isWithBill ? withBillDiscount : withoutBillDiscount;
-  const currentDiscount = Math.max(0, Math.min(100, parseFloat(currentDiscountStr) || 0));
+  const currentDiscount = Math.max(0, Math.min(100, parseFloat(discountStr) || 0));
 
+  // Tax-Inclusive pricing: 100 - 62% = 38 (With Bill: Base 32.20 + 18% GST 5.80 = 38.00)
   const pricing = calculateItemPricing(
     product.listPrice,
     currentDiscount,
@@ -37,11 +35,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const handleDiscountChange = (val: string) => {
     const sanitized = val.replace(/[^0-9.]/g, '');
-    if (isWithBill) {
-      setWithBillDiscount(sanitized);
-    } else {
-      setWithoutBillDiscount(sanitized);
-    }
+    setDiscountStr(sanitized);
   };
 
   return (
@@ -63,75 +57,56 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           List: {formatCurrency(pricing.listPrice, currencySymbol)}
         </Text>
 
-        {/* Bill Type Switcher */}
-        <View style={[styles.toggleContainer, { borderColor: theme.borderColor }]}>
-          <TouchableOpacity
-            style={[
-              styles.toggleBtn,
-              isWithBill && { backgroundColor: theme.primaryColor },
-            ]}
-            onPress={() => setBillingMode('with_bill')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.toggleText, isWithBill && styles.toggleTextActive]}>
-              🧾 With Bill
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.toggleBtn,
-              !isWithBill && { backgroundColor: theme.primaryColor },
-            ]}
-            onPress={() => setBillingMode('without_bill')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.toggleText, !isWithBill && styles.toggleTextActive]}>
-              📄 Without Bill
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Dynamic Price Breakdown based on Billing Mode */}
+        {/* Dynamic Price Display syncing immediately with top With Bill / Without Bill toggle */}
         {isWithBill ? (
           <View style={styles.breakdown}>
-            <Text style={styles.breakdownText}>
-              Discounted: {formatCurrency(pricing.netPrice, currencySymbol)}
-            </Text>
-            <Text style={styles.taxAmountText}>
-              GST ({pricing.gstRate}% Tax): {formatCurrency(pricing.gstAmount, currencySymbol)}
-            </Text>
-            <Text style={[styles.finalPriceText, { color: theme.primaryColor }]}>
-              Incl. Tax: {formatCurrency(pricing.finalPrice, currencySymbol)}
+            <View style={styles.priceRow}>
+              <Text style={[styles.finalPriceText, { color: theme.primaryColor }]}>
+                {formatCurrency(pricing.finalPrice, currencySymbol)}
+              </Text>
+              <View style={[styles.badge, { backgroundColor: '#fee2e2' }]}>
+                <Text style={[styles.badgeText, { color: theme.primaryColor }]}>Incl. 18% GST</Text>
+              </View>
+            </View>
+            <Text style={styles.taxSplitText}>
+              Base: {formatCurrency(pricing.netPrice, currencySymbol)} + GST: {formatCurrency(pricing.gstAmount, currencySymbol)}
             </Text>
           </View>
         ) : (
           <View style={[styles.breakdown, styles.breakdownWithoutBill]}>
-            <Text style={styles.breakdownText}>
-              Discounted ({currentDiscount}% off):
+            <View style={styles.priceRow}>
+              <Text style={[styles.finalPriceText, { color: '#0f766e' }]}>
+                {formatCurrency(pricing.finalPrice, currencySymbol)}
+              </Text>
+              <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
+                <Text style={[styles.badgeText, { color: '#166534' }]}>No Tax</Text>
+              </View>
+            </View>
+            <Text style={styles.noTaxSubtext}>
+              Estimate Rate {currentDiscount > 0 ? `(${currentDiscount}% off)` : ''}
             </Text>
-            <Text style={[styles.finalPriceText, { color: '#0f766e', marginTop: 2 }]}>
-              Final: {formatCurrency(pricing.finalPrice, currencySymbol)}
-            </Text>
-            <Text style={styles.noTaxLabel}>No Tax Added</Text>
           </View>
         )}
 
         {/* Discount Input */}
         <View style={styles.discountRow}>
-          <Text style={styles.discountLabel}>
-            {isWithBill ? 'With Bill Disc %' : 'Without Bill Disc %'}
-          </Text>
+          <Text style={styles.discountLabel}>Discount %:</Text>
           <TextInput
             style={[styles.discountInput, { borderColor: theme.borderColor }]}
             keyboardType="numeric"
-            value={currentDiscountStr}
+            placeholder="0"
+            placeholderTextColor="#94a3b8"
+            value={discountStr}
             onChangeText={handleDiscountChange}
             maxLength={4}
           />
         </View>
 
         <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: theme.primaryColor }]}
+          style={[
+            styles.addButton,
+            { backgroundColor: isWithBill ? theme.primaryColor : '#0f766e' },
+          ]}
           onPress={() => onAddToCart(product, currentDiscount, billingMode)}
           activeOpacity={0.8}
         >
@@ -140,7 +115,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -170,66 +145,52 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   listPrice: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
     marginBottom: 6,
   },
-  toggleContainer: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: 7,
-    overflow: 'hidden',
-    marginBottom: 8,
-    backgroundColor: '#f1f5f9',
-  },
-  toggleBtn: {
-    flex: 1,
-    paddingVertical: 4.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toggleText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  toggleTextActive: {
-    color: '#ffffff',
-    fontWeight: '800',
-  },
   breakdown: {
-    backgroundColor: '#f8fafc',
-    borderRadius: 6,
-    padding: 6,
+    backgroundColor: '#fff5f5',
+    borderRadius: 8,
+    padding: 7,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#fed7d7',
   },
   breakdownWithoutBill: {
     backgroundColor: '#f0fdf4',
-    borderWidth: 1,
     borderColor: '#bbf7d0',
   },
-  breakdownText: {
-    fontSize: 10.5,
-    color: '#64748b',
-    lineHeight: 14,
-  },
-  taxAmountText: {
-    fontSize: 10.5,
-    color: '#0284c7',
-    fontWeight: '600',
-    lineHeight: 14,
-    marginTop: 1,
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   finalPriceText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    marginTop: 2,
+    fontSize: 14,
+    fontWeight: '900',
   },
-  noTaxLabel: {
+  badge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  badgeText: {
     fontSize: 9.5,
-    color: '#059669',
-    fontWeight: '700',
-    marginTop: 1,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  taxSplitText: {
+    fontSize: 10,
+    color: '#64748b',
+    marginTop: 3,
+    fontWeight: '500',
+  },
+  noTaxSubtext: {
+    fontSize: 10,
+    color: '#047857',
+    marginTop: 2,
+    fontWeight: '600',
   },
   discountRow: {
     flexDirection: 'row',
@@ -238,19 +199,20 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   discountLabel: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#475569',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   discountInput: {
-    width: 50,
-    height: 28,
+    width: 52,
+    height: 30,
     borderWidth: 1,
     borderRadius: 6,
     textAlign: 'center',
-    fontSize: 11.5,
+    fontSize: 12,
     paddingVertical: 1,
     backgroundColor: '#ffffff',
+    fontWeight: '700',
   },
   addButton: {
     paddingVertical: 8,

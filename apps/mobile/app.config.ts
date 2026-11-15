@@ -28,17 +28,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   if (fs.existsSync(tenantConfigFile)) {
     try {
-      // Synchronously check or load JSON/TS config
       const raw = fs.readFileSync(tenantConfigFile, 'utf-8');
       const brandMatch = raw.match(/brandName:\s*['"]([^'"]+)['"]/);
       const pkgMatch = raw.match(/androidPackageId:\s*['"]([^'"]+)['"]/);
       const primaryMatch = raw.match(/primaryColor:\s*['"]([^'"]+)['"]/);
       const bgMatch = raw.match(/backgroundColor:\s*['"]([^'"]+)['"]/);
 
-      if (brandMatch) tenant.brandName = brandMatch[1];
-      if (pkgMatch) tenant.androidPackageId = pkgMatch[1];
-      if (primaryMatch) tenant.theme.primaryColor = primaryMatch[1];
-      if (bgMatch) tenant.theme.backgroundColor = bgMatch[1];
+      if (brandMatch && brandMatch[1]) tenant.brandName = brandMatch[1];
+      if (pkgMatch && pkgMatch[1]) tenant.androidPackageId = pkgMatch[1];
+      if (primaryMatch && primaryMatch[1]) tenant.theme.primaryColor = primaryMatch[1];
+      if (bgMatch && bgMatch[1]) tenant.theme.backgroundColor = bgMatch[1];
       tenant.id = tenantId;
     } catch {
       // Fallback to defaults
@@ -57,11 +56,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: 'portrait',
     icon: iconRelativePath,
     userInterfaceStyle: 'light',
-    splash: {
-      image: splashRelativePath,
-      resizeMode: 'contain',
-      backgroundColor: tenant.theme.primaryColor,
-    },
     assetBundlePatterns: ['**/*'],
     ios: {
       supportsTablet: true,

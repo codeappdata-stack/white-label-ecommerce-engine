@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,46 +16,52 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProductCard } from './components/ProductCard';
 import { CategoryFilters } from './components/CategoryFilters';
 import { CartModal } from './components/CartModal';
-import { ProductGridSkeleton, CategoryFilterSkeleton } from './components/Skeletons';
-import { fetchProducts, fetchCategories } from './services/supabase';
+import {
+  fetchProducts,
+  fetchCategories,
+  fallbackProducts,
+  fallbackCategories,
+} from './services/supabase';
 
 const MainScreen: React.FC = () => {
   const { theme, brandName, tagline } = useTenantTheme();
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  // Instant catalog loading: initialized directly with 38 catalog products (0ms wait)
+  const [products, setProducts] = useState<Product[]>(fallbackProducts);
+  const [categories, setCategories] = useState<Category[]>(fallbackCategories);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Global Billing Mode: With Bill (includes 18% GST tax) vs Without Bill (cash / no tax)
+  // Global Billing Mode: With Bill (Tax-inclusive) vs Without Bill (Estimate / No Tax)
   const [globalBillingMode, setGlobalBillingMode] = useState<BillingMode>('with_bill');
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  const loadData = async () => {
+  // Background sync from Supabase if connected
+  const syncData = useCallback(async () => {
     try {
       const [cats, prods] = await Promise.all([fetchCategories(), fetchProducts()]);
-      setCategories(cats);
-      setProducts(prods);
+      if (cats && cats.length > 0) setCategories(cats);
+      if (prods && prods.length > 0) setProducts(prods);
+    } catch {
+      // Keep fallbacks on network error
     } finally {
-      setIsLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    syncData();
+  }, [syncData]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    loadData();
+    syncData();
   };
 
-  // Filtered products based on search query and category
+  // Filter products by category and search term
   const filteredProducts = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return products.filter((p) => {
@@ -70,45 +76,51 @@ const MainScreen: React.FC = () => {
   }, [products, selectedCategory, searchQuery]);
 
   // Cart operations
-  const handleAddToCart = (product: Product, customDiscountPct: number, billingMode: BillingMode) => {
-    setCart((prev) => {
-      const existing = prev.find(
-        (item) => item.product.id === product.id && item.billingMode === billingMode
-      );
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id && item.billingMode === billingMode
-            ? { ...item, quantity: item.quantity + 1, customDiscountPct }
-            : item
+  const handleAddToCart = useCallback(
+    (product: Product, customDiscountPct: number, billingMode: BillingMode) => {
+      setCart((prev) => {
+        const existing = prev.find(
+          (item) => item.product.id === product.id && item.billingMode === billingMode
+        );
+        if (existing) {
+          return prev.map((item) =>
+            item.product.id === product.id && item.billingMode === billingMode
+              ? { ...item, quantity: item.quantity + 1, customDiscountPct }
+              : item
+          );
+        }
+        return [...prev, { product, quantity: 1, customDiscountPct, billingMode }];
+      });
+    },
+    []
+  );
+
+  const handleUpdateQuantity = useCallback(
+    (productId: string, billingMode: BillingMode, quantity: number) => {
+      if (quantity <= 0) {
+        setCart((prev) =>
+          prev.filter((item) => !(item.product.id === productId && item.billingMode === billingMode))
+        );
+      } else {
+        setCart((prev) =>
+          prev.map((item) =>
+            item.product.id === productId && item.billingMode === billingMode
+              ? { ...item, quantity }
+              : item
+          )
         );
       }
-      return [...prev, { product, quantity: 1, customDiscountPct, billingMode }];
-    });
-  };
-
-  const handleUpdateQuantity = (productId: string, billingMode: BillingMode, quantity: number) => {
-    if (quantity <= 0) {
-      setCart((prev) =>
-        prev.filter((item) => !(item.product.id === productId && item.billingMode === billingMode))
-      );
-    } else {
-      setCart((prev) =>
-        prev.map((item) =>
-          item.product.id === productId && item.billingMode === billingMode
-            ? { ...item, quantity }
-            : item
-        )
-      );
-    }
-  };
+    },
+    []
+  );
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surfaceColor }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" />
 
-      {/* Top Header */}
+      {/* App Header */}
       <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
         <View style={styles.brandRow}>
           <View style={[styles.brandLogoBox, { backgroundColor: '#fff0f1', borderColor: '#f0c3c8' }]}>
@@ -129,11 +141,12 @@ const MainScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Live Search Bar */}
+        {/* Live Search */}
         <View style={styles.searchContainer}>
           <TextInput
             style={[styles.searchInput, { borderColor: theme.borderColor }]}
-            placeholder="Search by product name or code..."
+            placeholder="Search 38 items by name or code..."
+            placeholderTextColor="#94a3b8"
             value={searchQuery}
             onChangeText={setSearchQuery}
             clearButtonMode="while-editing"
@@ -147,73 +160,105 @@ const MainScreen: React.FC = () => {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} colors={[theme.primaryColor]} />
         }
       >
-        {/* Hero Section with Global Billing Mode Toggle */}
-        <View style={[styles.hero, { backgroundColor: theme.primaryColor }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>{brandName} Store</Text>
-            <Text style={styles.heroSubtitle}>Choose your billing rate and calculate wholesale pricing:</Text>
-
-            {/* Global Billing Switcher */}
-            <View style={styles.heroToggleContainer}>
-              <TouchableOpacity
+        {/* Prominent Billing Mode Selector */}
+        <View style={styles.billingSection}>
+          <Text style={styles.billingSectionTitle}>SELECT BILLING TYPE</Text>
+          <View style={styles.billingToggleBar}>
+            <TouchableOpacity
+              style={[
+                styles.billingTab,
+                globalBillingMode === 'with_bill' && [
+                  styles.billingTabActiveWithBill,
+                  { backgroundColor: theme.primaryColor },
+                ],
+              ]}
+              onPress={() => setGlobalBillingMode('with_bill')}
+              activeOpacity={0.85}
+            >
+              <Text
                 style={[
-                  styles.heroToggleBtn,
-                  globalBillingMode === 'with_bill' && styles.heroToggleBtnActive,
+                  styles.billingTabText,
+                  globalBillingMode === 'with_bill' && styles.billingTabTextActive,
                 ]}
-                onPress={() => setGlobalBillingMode('with_bill')}
               >
-                <Text
-                  style={[
-                    styles.heroToggleText,
-                    globalBillingMode === 'with_bill' && styles.heroToggleTextActive,
-                  ]}
-                >
-                  🧾 With GST Bill (Tax)
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
+                🧾 With GST Bill
+              </Text>
+              <Text
                 style={[
-                  styles.heroToggleBtn,
-                  globalBillingMode === 'without_bill' && styles.heroToggleBtnActive,
+                  styles.billingTabSubtext,
+                  globalBillingMode === 'with_bill' ? styles.billingTabSubtextActive : { color: '#64748b' },
                 ]}
-                onPress={() => setGlobalBillingMode('without_bill')}
               >
-                <Text
-                  style={[
-                    styles.heroToggleText,
-                    globalBillingMode === 'without_bill' && styles.heroToggleTextActive,
-                  ]}
-                >
-                  📄 Without Bill (Estimate)
-                </Text>
-              </TouchableOpacity>
-            </View>
+                Incl. 18% GST Tax
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.billingTab,
+                globalBillingMode === 'without_bill' && [
+                  styles.billingTabActiveWithoutBill,
+                  { backgroundColor: '#0f766e' },
+                ],
+              ]}
+              onPress={() => setGlobalBillingMode('without_bill')}
+              activeOpacity={0.85}
+            >
+              <Text
+                style={[
+                  styles.billingTabText,
+                  globalBillingMode === 'without_bill' && styles.billingTabTextActive,
+                ]}
+              >
+                📄 Without Bill
+              </Text>
+              <Text
+                style={[
+                  styles.billingTabSubtext,
+                  globalBillingMode === 'without_bill' ? styles.billingTabSubtextActive : { color: '#64748b' },
+                ]}
+              >
+                Estimate / No Tax
+              </Text>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.heroIcon}>🛍️</Text>
+
+          <View
+            style={[
+              styles.billingStatusCard,
+              globalBillingMode === 'with_bill' ? styles.statusCardWithBill : styles.statusCardWithoutBill,
+            ]}
+          >
+            <Text
+              style={[
+                styles.billingStatusText,
+                { color: globalBillingMode === 'with_bill' ? theme.primaryColor : '#0f766e' },
+              ]}
+            >
+              {globalBillingMode === 'with_bill'
+                ? '✓ Tax-Inclusive GST: Base Amount + 18% GST = Final Rate (No addition on top)'
+                : '✓ Direct Wholesale Rate: Commercial Estimate without tax added'}
+            </Text>
+          </View>
         </View>
 
-        {/* Category Filters */}
+        {/* Categories Section */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.textColor }]}>Categories</Text>
         </View>
 
-        {isLoading ? (
-          <CategoryFilterSkeleton />
-        ) : (
-          <CategoryFilters
-            categories={categories}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-          />
-        )}
+        <CategoryFilters
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+        />
 
         {/* Products Grid Header */}
         <View style={styles.productsHeaderRow}>
           <View>
-            <Text style={[styles.sectionTitle, { color: theme.textColor }]}>Products & Price List</Text>
-            <Text style={styles.billingActiveBadge}>
-              Showing: {globalBillingMode === 'with_bill' ? '🧾 With Bill (Incl. Tax)' : '📄 Without Bill (No Tax)'}
+            <Text style={[styles.sectionTitle, { color: theme.textColor }]}>Product Catalog</Text>
+            <Text style={styles.showingModeBadge}>
+              Pricing: {globalBillingMode === 'with_bill' ? '🧾 With Bill (18% GST Included)' : '📄 Without Bill (No Tax)'}
             </Text>
           </View>
           <Text style={[styles.itemCountText, { color: theme.mutedColor }]}>
@@ -221,12 +266,10 @@ const MainScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* Product Grid with Guaranteed Unique Keys */}
-        {isLoading ? (
-          <ProductGridSkeleton count={6} />
-        ) : filteredProducts.length === 0 ? (
+        {/* Product Cards Grid */}
+        {filteredProducts.length === 0 ? (
           <View style={styles.emptyProducts}>
-            <Text style={styles.emptyProductsText}>No products match your criteria.</Text>
+            <Text style={styles.emptyProductsText}>No products match your search or filter.</Text>
           </View>
         ) : (
           <View style={styles.gridContainer}>
@@ -234,7 +277,7 @@ const MainScreen: React.FC = () => {
               <View key={`${p.id}-${p.code}-${index}`} style={styles.gridItem}>
                 <ProductCard
                   product={p}
-                  globalBillingMode={globalBillingMode}
+                  billingMode={globalBillingMode}
                   onAddToCart={handleAddToCart}
                 />
               </View>
@@ -242,13 +285,13 @@ const MainScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Billing Policy Note */}
+        {/* Wholesale Billing Note */}
         <View style={[styles.noteBox, { borderColor: theme.borderColor }]}>
-          <Text style={styles.noteTitle}>Billing & Tax Policy:</Text>
+          <Text style={styles.noteTitle}>Wholesale Pricing Note:</Text>
           <Text style={styles.noteText}>
-            • <Text style={{ fontWeight: '700' }}>With GST Bill:</Text> Includes full 18% GST invoice breakdown for official input tax credit. Tax amounts are shown itemized.{'\n'}
-            • <Text style={{ fontWeight: '700' }}>Without Bill:</Text> Cash / estimate pricing without tax added.{'\n'}
-            • Both options are clearly stated when you dispatch your order to WhatsApp.
+            • <Text style={{ fontWeight: '700' }}>With GST Bill:</Text> Discounted amount is tax-inclusive. For example: List ₹100 − 62% disc = ₹38.00 (Base ₹32.20 + 18% GST ₹5.80 = ₹38.00).{'\n'}
+            • <Text style={{ fontWeight: '700' }}>Without Bill:</Text> ₹38.00 net rate with no tax added.{'\n'}
+            • Tap "SHARE PDF BILL" in cart to share directly to your customer or supplier on WhatsApp!
           </Text>
         </View>
       </ScrollView>
@@ -331,87 +374,113 @@ const styles = StyleSheet.create({
   },
   searchContainer: {
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   searchInput: {
-    height: 42,
+    height: 40,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    fontSize: 14,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 13.5,
     backgroundColor: '#ffffff',
   },
   scrollView: {
     flex: 1,
   },
-  hero: {
-    margin: 16,
-    borderRadius: 14,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  heroTitle: {
-    fontSize: 21,
-    fontWeight: '900',
-    color: '#ffffff',
+  billingSection: {
+    marginHorizontal: 16,
+    marginTop: 12,
     marginBottom: 4,
-  },
-  heroSubtitle: {
-    fontSize: 12,
-    color: '#ffffff',
-    opacity: 0.9,
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-  heroToggleContainer: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    borderRadius: 8,
-    padding: 3,
-    maxWidth: 320,
-  },
-  heroToggleBtn: {
-    flex: 1,
-    paddingVertical: 6,
-    alignItems: 'center',
-    borderRadius: 6,
-  },
-  heroToggleBtnActive: {
     backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
   },
-  heroToggleText: {
+  billingSectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748b',
+    letterSpacing: 0.8,
+    marginBottom: 8,
+    textTransform: 'uppercase',
+  },
+  billingToggleBar: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 9,
+    padding: 3,
+    gap: 4,
+  },
+  billingTab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 7,
+  },
+  billingTabActiveWithBill: {},
+  billingTabActiveWithoutBill: {},
+  billingTabText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  billingTabTextActive: {
+    color: '#ffffff',
+    fontWeight: '900',
+  },
+  billingTabSubtext: {
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  billingTabSubtextActive: {
+    color: 'rgba(255,255,255,0.9)',
+  },
+  billingStatusCard: {
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  statusCardWithBill: {
+    backgroundColor: '#fff5f5',
+    borderColor: '#fecaca',
+  },
+  statusCardWithoutBill: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+  },
+  billingStatusText: {
     fontSize: 11,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.85)',
-  },
-  heroToggleTextActive: {
-    color: '#c91f31',
-  },
-  heroIcon: {
-    fontSize: 34,
-    marginLeft: 8,
+    lineHeight: 15,
   },
   sectionHeader: {
     paddingHorizontal: 16,
-    marginTop: 8,
+    marginTop: 12,
   },
   productsHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     paddingHorizontal: 16,
-    marginTop: 14,
+    marginTop: 10,
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
   },
-  billingActiveBadge: {
+  showingModeBadge: {
     fontSize: 11,
-    color: '#0284c7',
+    color: '#64748b',
     fontWeight: '600',
     marginTop: 2,
   },

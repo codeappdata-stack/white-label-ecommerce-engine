@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -46,8 +46,12 @@ export const CartModal: React.FC<CartModalProps> = ({
 }) => {
   const { theme, brandName, whatsappNumber, currencySymbol } = useTenantTheme();
 
-  // Billing mode applied to checkout
+  // Synchronize cart billing mode with global selection
   const [cartBillingMode, setCartBillingMode] = useState<BillingMode>(globalBillingMode);
+
+  useEffect(() => {
+    setCartBillingMode(globalBillingMode);
+  }, [globalBillingMode, visible]);
 
   // Customer Details: Address is OPTIONAL, Name & Phone are required
   const [customerName, setCustomerName] = useState('');
@@ -257,7 +261,7 @@ export const CartModal: React.FC<CartModalProps> = ({
               <>
                 {/* 1. Global Billing Mode Selector in Cart */}
                 <View style={styles.billingSection}>
-                  <Text style={styles.billingSectionLabel}>Select Order Billing Type:</Text>
+                  <Text style={styles.billingSectionLabel}>Order Billing Type:</Text>
                   <View style={[styles.billingToggle, { borderColor: theme.borderColor }]}>
                     <TouchableOpacity
                       style={[
@@ -268,7 +272,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                       activeOpacity={0.8}
                     >
                       <Text style={[styles.billingOptionText, isWithBill && styles.billingActiveText]}>
-                        🧾 With GST Bill (Tax Invoice)
+                        🧾 With GST Bill (Tax)
                       </Text>
                     </TouchableOpacity>
 
@@ -287,8 +291,8 @@ export const CartModal: React.FC<CartModalProps> = ({
                   </View>
                   <Text style={styles.billingHint}>
                     {isWithBill
-                      ? '✓ Includes 18% GST invoice breakdown for official input tax credit.'
-                      : '✓ Cash / estimate rate. Strictly no GST tax added.'}
+                      ? '✓ Tax-Inclusive 18% GST (Rate = Base + 18% Tax)'
+                      : '✓ Commercial estimate rate. Strictly no GST tax added.'}
                   </Text>
                 </View>
 
@@ -314,15 +318,15 @@ export const CartModal: React.FC<CartModalProps> = ({
                         {isWithBill ? (
                           <>
                             <Text style={styles.itemRate}>
-                              List: {formatCurrency(pricing.listPrice, currencySymbol)} − Disc {pricing.discountPct}% = Net {formatCurrency(pricing.netPrice, currencySymbol)}
+                              Rate: {formatCurrency(pricing.finalPrice, currencySymbol)}/unit (incl. 18% GST)
                             </Text>
                             <Text style={styles.itemTax}>
-                              + GST (18% Tax): {formatCurrency(pricing.gstAmount, currencySymbol)} | Total: {formatCurrency(pricing.finalPrice, currencySymbol)}
+                              Base: {formatCurrency(pricing.netPrice, currencySymbol)} + GST: {formatCurrency(pricing.gstAmount, currencySymbol)}
                             </Text>
                           </>
                         ) : (
                           <Text style={styles.itemWithoutTax}>
-                            List: {formatCurrency(pricing.listPrice, currencySymbol)} − Disc {pricing.discountPct}% = {formatCurrency(pricing.finalPrice, currencySymbol)}/unit
+                            Rate: {formatCurrency(pricing.finalPrice, currencySymbol)}/unit (No Tax)
                           </Text>
                         )}
                       </View>
@@ -352,28 +356,30 @@ export const CartModal: React.FC<CartModalProps> = ({
                   <Text style={styles.summaryTitle}>
                     Price Breakdown ({isWithBill ? 'With GST Bill' : 'Without Bill'})
                   </Text>
-                  <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>Subtotal after discount:</Text>
-                    <Text style={styles.summaryValue}>{formatCurrency(totals.subtotal, currencySymbol)}</Text>
-                  </View>
 
                   {isWithBill ? (
-                    <View style={styles.summaryRow}>
-                      <Text style={styles.summaryLabel}>GST (18% Tax Total):</Text>
-                      <Text style={[styles.summaryValue, { color: '#0284c7' }]}>
-                        +{formatCurrency(totals.gstTotal, currencySymbol)}
-                      </Text>
-                    </View>
+                    <>
+                      <View style={styles.summaryRow}>
+                        <Text style={styles.summaryLabel}>Taxable Base Amount:</Text>
+                        <Text style={styles.summaryValue}>{formatCurrency(totals.subtotal, currencySymbol)}</Text>
+                      </View>
+                      <View style={styles.summaryRow}>
+                        <Text style={styles.summaryLabel}>GST (18% Tax):</Text>
+                        <Text style={[styles.summaryValue, { color: '#0284c7' }]}>
+                          +{formatCurrency(totals.gstTotal, currencySymbol)}
+                        </Text>
+                      </View>
+                    </>
                   ) : (
                     <View style={styles.summaryRow}>
-                      <Text style={styles.summaryLabel}>Tax Amount:</Text>
-                      <Text style={[styles.summaryValue, { color: '#059669' }]}>₹0.00 (No Tax)</Text>
+                      <Text style={styles.summaryLabel}>Subtotal (No Tax):</Text>
+                      <Text style={styles.summaryValue}>{formatCurrency(totals.subtotal, currencySymbol)}</Text>
                     </View>
                   )}
 
                   <View style={[styles.summaryRow, styles.summaryTotalRow]}>
                     <Text style={[styles.summaryTotalLabel, { color: theme.textColor }]}>
-                      {isWithBill ? 'Total including GST:' : 'Total Amount (No Tax):'}
+                      {isWithBill ? 'Total (incl. GST):' : 'Grand Total:'}
                     </Text>
                     <Text
                       style={[
@@ -396,6 +402,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
                     placeholder="Your Name / Business Name *"
+                    placeholderTextColor="#94a3b8"
                     value={customerName}
                     onChangeText={setCustomerName}
                   />
@@ -403,6 +410,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
                     placeholder="Your WhatsApp Mobile Number *"
+                    placeholderTextColor="#94a3b8"
                     keyboardType="phone-pad"
                     value={customerPhone}
                     onChangeText={setCustomerPhone}
@@ -412,6 +420,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                     <TextInput
                       style={[styles.input, { borderColor: theme.borderColor }]}
                       placeholder="GSTIN Number (Optional for Tax Invoice)"
+                      placeholderTextColor="#94a3b8"
                       autoCapitalize="characters"
                       value={customerGstin}
                       onChangeText={setCustomerGstin}
@@ -421,6 +430,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
                     placeholder="Delivery Address / City (Optional — Admin will call)"
+                    placeholderTextColor="#94a3b8"
                     value={customerAddress}
                     onChangeText={setCustomerAddress}
                   />
@@ -428,6 +438,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
                     placeholder="Optional order notes or instructions"
+                    placeholderTextColor="#94a3b8"
                     value={orderNotes}
                     onChangeText={setOrderNotes}
                   />
@@ -594,21 +605,22 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   itemRate: {
-    fontSize: 11,
-    color: '#334155',
+    fontSize: 11.5,
+    color: '#1e293b',
     marginTop: 3,
+    fontWeight: '700',
   },
   itemTax: {
-    fontSize: 11,
-    color: '#0284c7',
+    fontSize: 10.5,
+    color: '#64748b',
     marginTop: 2,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   itemWithoutTax: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#0f766e',
     marginTop: 3,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   stepper: {
     flexDirection: 'row',

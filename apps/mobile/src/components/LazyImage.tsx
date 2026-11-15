@@ -39,11 +39,11 @@ export const LazyImage: React.FC<LazyImageProps> = ({
     <View style={[styles.container, { width: width as any, height, borderRadius }]}>
       <ExpoImage
         source={{ uri }}
-        style={[StyleSheet.absoluteFillObject, { borderRadius }]}
+        style={[StyleSheet.absoluteFill, { borderRadius }]}
         contentFit="contain"
         transition={300}
         cachePolicy="memory-disk"
-        priority="medium"
+        priority="normal"
         onLoadStart={() => setIsLoading(true)}
         onLoadEnd={() => setIsLoading(false)}
         onError={() => {
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   loaderOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#f8fafc',
     justifyContent: 'center',
     alignItems: 'center',

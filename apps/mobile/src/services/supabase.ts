@@ -22,7 +22,7 @@ export function getSupabase(): SupabaseClient {
 }
 
 // Fallback catalog mapping the 38 items if offline or demo
-const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c, i) => ({
+export const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c, i) => ({
   id: `cat-${c.slug}`,
   name: c.name,
   slug: c.slug,
@@ -31,7 +31,7 @@ const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c, i) => ({
   isActive: true,
 }));
 
-const fallbackProducts: Product[] = HAVERY_GOLD_PRODUCTS.map((p, i) => {
+export const fallbackProducts: Product[] = HAVERY_GOLD_PRODUCTS.map((p, i) => {
   const cat = fallbackCategories.find((c) => c.name === p.categoryName);
   return {
     id: `prod-${p.code.toLowerCase()}`,
@@ -51,17 +51,33 @@ const fallbackProducts: Product[] = HAVERY_GOLD_PRODUCTS.map((p, i) => {
   };
 });
 
+const isDemoOrPlaceholder =
+  !SUPABASE_URL ||
+  SUPABASE_URL.includes('demo-haverygold') ||
+  !SUPABASE_ANON_KEY ||
+  SUPABASE_ANON_KEY === 'demo-anon-key';
+
 /**
- * Fetches categories with network error fallback & deduplication
+ * Fetches categories with network error fallback & instant demo bypass
  */
 export async function fetchCategories(): Promise<Category[]> {
+  if (isDemoOrPlaceholder) {
+    return fallbackCategories;
+  }
+
   try {
     const supabase = getSupabase();
-    const { data, error } = await supabase
+    const query = supabase
       .from('categories')
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true });
+
+    const timeout = new Promise<{ data: null; error: Error }>((_, reject) =>
+      setTimeout(() => reject(new Error('Network timeout')), 2500)
+    );
+
+    const { data, error } = await (Promise.race([query, timeout]) as any);
 
     if (error || !data || data.length === 0) {
       return fallbackCategories;
@@ -91,13 +107,23 @@ export async function fetchCategories(): Promise<Category[]> {
  * Fetches all products with category joins & deduplication by product code
  */
 export async function fetchProducts(): Promise<Product[]> {
+  if (isDemoOrPlaceholder) {
+    return fallbackProducts;
+  }
+
   try {
     const supabase = getSupabase();
-    const { data, error } = await supabase
+    const query = supabase
       .from('products')
       .select('*, categories(name)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true });
+
+    const timeout = new Promise<{ data: null; error: Error }>((_, reject) =>
+      setTimeout(() => reject(new Error('Network timeout')), 2500)
+    );
+
+    const { data, error } = await (Promise.race([query, timeout]) as any);
 
     if (error || !data || data.length === 0) {
       return fallbackProducts;
@@ -137,6 +163,10 @@ export async function fetchProducts(): Promise<Product[]> {
  */
 export async function submitOrder(order: Partial<Order>): Promise<{ success: boolean; id?: string; error?: string }> {
   try {
+    if (isDemoOrPlaceholder) {
+      return { success: true, id: order.orderNumber };
+    }
+
     const supabase = getSupabase();
     const { data, error } = await supabase
       .from('orders')
