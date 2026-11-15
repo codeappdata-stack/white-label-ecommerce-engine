@@ -1,5 +1,6 @@
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react';
 import { TenantTheme, TenantConfig } from '@hg/core';
+import { fetchSettings } from '../services/supabase';
 
 const defaultTheme: TenantTheme = {
   primaryColor: '#c91f31',
@@ -34,11 +35,23 @@ export const TenantThemeProvider: React.FC<{
   config?: Partial<TenantConfig>;
   children: ReactNode;
 }> = ({ config, children }) => {
+  const [whatsappNumber, setWhatsappNumber] = useState(
+    config?.contact?.whatsappNumber || '919876543210'
+  );
+
+  useEffect(() => {
+    fetchSettings().then((s) => {
+      if (s && s.whatsappNumber) {
+        setWhatsappNumber(s.whatsappNumber);
+      }
+    });
+  }, []);
+
   const value: TenantThemeContextType = {
     theme: { ...defaultTheme, ...(config?.theme || {}) },
     brandName: config?.brandName || 'Havery Gold',
     tagline: config?.tagline || 'Electrical products store',
-    whatsappNumber: config?.contact?.whatsappNumber || '919876543210',
+    whatsappNumber,
     currencySymbol: config?.store?.currencySymbol || '₹',
   };
 

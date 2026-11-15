@@ -1,30 +1,61 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { HAVERY_GOLD_CATEGORIES, HAVERY_GOLD_PRODUCTS, SeedProduct } from '@hg/database';
+import React, { useState, useEffect, useMemo } from 'react';
+import { SeedCategory, SeedProduct } from '@hg/database';
 import { calculateItemPricing, formatCurrency } from '@hg/core';
 import { activeTenantConfig } from '@/lib/tenant';
 import { TableSkeleton } from '@/components/Skeletons';
 
 export default function ProductsManagementPage() {
-  const [products, setProducts] = useState<SeedProduct[]>(HAVERY_GOLD_PRODUCTS);
+  const [products, setProducts] = useState<SeedProduct[]>([]);
+  const [categories, setCategories] = useState<SeedCategory[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [search, setSearch] = useState<string>('');
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
 
   // New/Edit product form state
+  const [isProductModalOpen, setIsProductModalOpen] = useState<boolean>(false);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
   const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState(HAVERY_GOLD_CATEGORIES[0]?.name || 'Premium Gold');
-  const [formListPrice, setFormListPrice] = useState('500');
+  const [formCategory, setFormCategory] = useState('Premium Gold');
+  const [formListPrice, setFormListPrice] = useState('850');
   const [formDiscount, setFormDiscount] = useState('0');
   const [formGst, setFormGst] = useState('18');
   const [formDescription, setFormDescription] = useState('');
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
 
-  // Image upload state
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  // New Category modal state
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState<boolean>(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryIcon, setNewCategoryIcon] = useState('▤');
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+
+  // Load live data from API
+  const loadData = async () => {
+    try {
+      const [prodRes, catRes] = await Promise.all([
+        fetch('/api/products').then((r) => r.json()),
+        fetch('/api/categories').then((r) => r.json()),
+      ]);
+
+      if (Array.isArray(prodRes)) setProducts(prodRes);
+      if (Array.isArray(catRes)) {
+        setCategories(catRes);
+        if (catRes.length > 0 && !formCategory) {
+          setFormCategory(catRes[0].name);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not load products/categories from API:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
@@ -39,55 +70,26 @@ export default function ProductsManagementPage() {
     });
   }, [products, selectedCategory, search]);
 
-  const handleUpdateDiscount = (code: string, newDiscount: number) => {
+  const handleUpdateDiscount = async (code: string, newDiscount: number) => {
     const safeDisc = Math.max(0, Math.min(100, newDiscount));
-    setProducts((prev) =>
-      prev.map((p) => (p.code === code ? { ...p, discountPct: safeDisc } : p))
-    );
-  };
+    const target = products.find((p) => p.code === code);
+    if (!target) return;
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const updated = { ...target, discountPct: safeDisc };
+    setProducts((prev) => prev.map((p) => (p.code === code ? updated : p)));
 
-    setUploadingImage(true);
     try {
-      // 1. Request signed upload URL from backend API
-      const res = await fetch('/api/upload', {
+      await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: file.name,
-          fileType: file.type,
-          fileSize: file.size,
-        }),
+        body: JSON.stringify(updated),
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to request signed upload URL');
-      }
-
-      // 2. Direct upload to Supabase Storage via signed URL
-      const uploadRes = await fetch(data.signedUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type },
-        body: file,
-      });
-
-      if (!uploadRes.ok) {
-        throw new Error('Failed to upload file to storage bucket');
-      }
-
-      setUploadedImageUrl(data.publicUrl);
-    } catch (err: any) {
-      alert(`Upload notice: ${err.message}. (Storage requires Supabase setup).`);
-    } finally {
-      setUploadingImage(false);
+    } catch {
+      // Revert if error
     }
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const listPrice = parseFloat(formListPrice) || 0;
     const discountPct = parseFloat(formDiscount) || 0;
@@ -98,51 +100,84 @@ export default function ProductsManagementPage() {
       return;
     }
 
-    if (editingCode) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.code === editingCode
-            ? {
-                ...p,
-                name: formName,
-                categoryName: formCategory,
-                listPrice,
-                discountPct,
-                gstRate,
-                description: formDescription,
-              }
-            : p
-        )
-      );
-    } else {
-      const newProd: SeedProduct = {
-        code: formCode.toUpperCase(),
-        categoryName: formCategory,
-        name: formName,
-        listPrice,
-        discountPct,
-        gstRate,
-        icon: '▣',
-        description: formDescription,
-      };
-      setProducts((prev) => [newProd, ...prev]);
+    const payload: SeedProduct = {
+      code: formCode.trim().toUpperCase(),
+      categoryName: formCategory,
+      name: formName.trim(),
+      listPrice,
+      discountPct,
+      gstRate,
+      icon: '▣',
+      description: formDescription,
+    };
+
+    setIsSavingProduct(true);
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setProducts(data.products);
+        setIsProductModalOpen(false);
+        setEditingCode(null);
+        alert(`Product ${payload.code} saved successfully! It is now live in both Admin and Mobile App.`);
+      } else {
+        alert(data.error || 'Failed to save product');
+      }
+    } catch (err: any) {
+      alert('Network error saving product: ' + err.message);
+    } finally {
+      setIsSavingProduct(false);
+    }
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) {
+      alert('Please enter a category name');
+      return;
     }
 
-    setIsModalOpen(false);
-    setEditingCode(null);
+    setIsSavingCategory(true);
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newCategoryName.trim(),
+          icon: newCategoryIcon || '▤',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCategories(data.categories);
+        setFormCategory(newCategoryName.trim());
+        setNewCategoryName('');
+        setIsCategoryModalOpen(false);
+        alert(`Category "${newCategoryName.trim()}" created successfully! It is now available in the app.`);
+      } else {
+        alert(data.error || 'Failed to save category');
+      }
+    } catch (err: any) {
+      alert('Network error creating category: ' + err.message);
+    } finally {
+      setIsSavingCategory(false);
+    }
   };
 
   const openAddModal = () => {
     setEditingCode(null);
-    setFormCode(`H${Math.floor(100 + Math.random() * 900)}PG`);
+    setFormCode('');
     setFormName('');
-    setFormCategory('Premium Gold');
+    setFormCategory(categories[0]?.name || 'Premium Gold');
     setFormListPrice('850');
     setFormDiscount('0');
     setFormGst('18');
     setFormDescription('');
-    setUploadedImageUrl(null);
-    setIsModalOpen(true);
+    setIsProductModalOpen(true);
   };
 
   const openEditModal = (prod: SeedProduct) => {
@@ -154,177 +189,184 @@ export default function ProductsManagementPage() {
     setFormDiscount(prod.discountPct.toString());
     setFormGst(prod.gstRate.toString());
     setFormDescription(prod.description);
-    setUploadedImageUrl(null);
-    setIsModalOpen(true);
+    setIsProductModalOpen(true);
   };
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Page Title & Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">Product Catalog Management</h1>
-          <p className="text-slate-500 text-sm mt-0.5">
-            Manage your 38 Havery Gold products, adjust client discount margins, and update GST rates.
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Products & Catalog</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Manage wholesale products, list prices, discounts, and categories. All changes sync LIVE to the mobile app.
           </p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="inline-flex items-center px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-sm transition"
-        >
-          + Add New Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsCategoryModalOpen(true)}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition border border-slate-300 shadow-sm"
+          >
+            + Add Category
+          </button>
+          <button
+            onClick={openAddModal}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs transition shadow-sm"
+          >
+            + Add Product
+          </button>
+        </div>
       </div>
 
-      {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 justify-between items-center">
-        <div className="flex-1 w-full md:max-w-md">
-          <input
-            type="text"
-            placeholder="Search by code, product name, or category..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-          />
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
+      {/* Categories Horizontal Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <button
+          onClick={() => setSelectedCategory('All')}
+          className={`px-4 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap ${
+            selectedCategory === 'All'
+              ? 'bg-red-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          All Categories ({products.length})
+        </button>
+        {categories.map((cat) => (
           <button
-            onClick={() => setSelectedCategory('All')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
-              selectedCategory === 'All'
-                ? 'bg-red-50 text-red-700 border border-red-200'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            key={cat.slug || cat.name}
+            onClick={() => setSelectedCategory(cat.name)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap ${
+              selectedCategory === cat.name
+                ? 'bg-red-600 text-white shadow-sm'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
             }`}
           >
-            All ({products.length})
+            {cat.icon} {cat.name}
           </button>
-          {HAVERY_GOLD_CATEGORIES.map((cat) => (
-            <button
-              key={cat.slug}
-              onClick={() => setSelectedCategory(cat.name)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
-                selectedCategory === cat.name
-                  ? 'bg-red-50 text-red-700 border border-red-200'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
+        ))}
+      </div>
+
+      {/* Search & Filter Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="w-full sm:w-96 relative">
+          <input
+            type="text"
+            placeholder="Search by code (e.g. H2MB12MM) or name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full px-3.5 py-2 pl-9 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:bg-white focus:border-red-500 transition"
+          />
+          <span className="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
+        </div>
+        <div className="text-xs text-slate-500 font-medium">
+          Showing <strong>{filteredProducts.length}</strong> products
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-bold text-slate-500 tracking-wider">
-              <tr>
-                <th className="px-6 py-3.5">Code</th>
-                <th className="px-6 py-3.5">Product & Category</th>
-                <th className="px-6 py-3.5">List Price</th>
-                <th className="px-6 py-3.5">Discount %</th>
-                <th className="px-6 py-3.5">Net Price</th>
-                <th className="px-6 py-3.5">GST (18%)</th>
-                <th className="px-6 py-3.5">Incl. GST</th>
-                <th className="px-6 py-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filteredProducts.map((p) => {
-                const pricing = calculateItemPricing(p.listPrice, p.discountPct, p.gstRate);
+      {/* Products Table */}
+      {loading ? (
+        <TableSkeleton rows={8} />
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider">
+                <tr>
+                  <th className="px-4 py-3">Code</th>
+                  <th className="px-4 py-3">Category & Name</th>
+                  <th className="px-4 py-3 text-right">List Price</th>
+                  <th className="px-4 py-3 text-center">Disc %</th>
+                  <th className="px-4 py-3 text-right">Taxable Base</th>
+                  <th className="px-4 py-3 text-right">GST (18%)</th>
+                  <th className="px-4 py-3 text-right font-black text-slate-900">Final (Incl. Tax)</th>
+                  <th className="px-4 py-3 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {filteredProducts.map((p) => {
+                  const pricing = calculateItemPricing(p.listPrice, p.discountPct, p.gstRate, 'with_bill');
 
-                return (
-                  <tr key={p.code} className="hover:bg-slate-50/70 transition">
-                    <td className="px-6 py-4 font-mono font-bold text-slate-900 text-xs">
-                      {p.code}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-slate-900">{p.name}</div>
-                      <div className="text-xs text-slate-500">{p.categoryName}</div>
-                    </td>
-                    <td className="px-6 py-4 font-semibold text-slate-900">
-                      {formatCurrency(pricing.listPrice)}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center space-x-1.5">
+                  return (
+                    <tr key={p.code} className="hover:bg-slate-50/70 transition">
+                      <td className="px-4 py-3 font-mono font-bold text-slate-800">
+                        {p.code}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-slate-900">{p.name}</div>
+                        <div className="text-[11px] text-slate-400">{p.categoryName}</div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-bold text-slate-700">
+                        {formatCurrency(p.listPrice, activeTenantConfig.store.currencySymbol)}
+                      </td>
+                      <td className="px-4 py-3 text-center">
                         <input
                           type="number"
                           min="0"
                           max="100"
                           value={p.discountPct}
-                          onChange={(e) =>
-                            handleUpdateDiscount(p.code, parseFloat(e.target.value) || 0)
-                          }
-                          className="w-16 px-2 py-1 border border-slate-300 rounded text-xs font-semibold text-center"
+                          onChange={(e) => handleUpdateDiscount(p.code, parseFloat(e.target.value) || 0)}
+                          className="w-14 px-1.5 py-1 text-center font-bold border border-slate-200 rounded text-xs bg-slate-50 focus:bg-white focus:border-red-500"
                         />
-                        <span className="text-xs text-slate-400">%</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-xs font-semibold text-slate-700">
-                      {formatCurrency(pricing.netPrice)}
-                    </td>
-                    <td className="px-6 py-4 text-xs text-sky-700 font-medium">
-                      +{formatCurrency(pricing.gstAmount)}
-                    </td>
-                    <td className="px-6 py-4 font-bold text-slate-900">
-                      {formatCurrency(pricing.finalPrice)}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => openEditModal(p)}
-                        className="text-xs font-bold text-slate-600 hover:text-red-600 px-2.5 py-1 rounded hover:bg-slate-100 transition"
-                      >
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        %
+                      </td>
+                      <td className="px-4 py-3 text-right text-slate-600 font-mono">
+                        {formatCurrency(pricing.netPrice, activeTenantConfig.store.currencySymbol)}
+                      </td>
+                      <td className="px-4 py-3 text-right text-blue-600 font-mono">
+                        +{formatCurrency(pricing.gstAmount, activeTenantConfig.store.currencySymbol)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-black text-slate-900 font-mono">
+                        {formatCurrency(pricing.finalPrice, activeTenantConfig.store.currencySymbol)}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          onClick={() => openEditModal(p)}
+                          className="px-2.5 py-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded"
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Add / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
-            <div className="flex justify-between items-center mb-5 pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">
-                {editingCode ? `Edit Product: ${editingCode}` : 'Add New Product'}
-              </h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 font-bold"
-              >
-                ✕
-              </button>
-            </div>
+      {/* Add / Edit Product Modal */}
+      {isProductModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+            <h3 className="text-lg font-extrabold text-slate-900 mb-1">
+              {editingCode ? `Edit Product: ${editingCode}` : 'Add New Wholesale Product'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Enter product code, name, category, and list price. Updates reflect immediately in the mobile catalog.
+            </p>
 
-            <form onSubmit={handleSaveProduct} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSaveProduct} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Product Code</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Product Code *</label>
                   <input
                     type="text"
                     required
+                    placeholder="e.g. H2MB12MM"
                     value={formCode}
-                    onChange={(e) => setFormCode(e.target.value)}
-                    disabled={!!editingCode}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm uppercase font-mono disabled:bg-slate-100"
+                    onChange={(e) => setFormCode(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Category *</label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium"
                   >
-                    {HAVERY_GOLD_CATEGORIES.map((c) => (
-                      <option key={c.slug} value={c.name}>
+                    {categories.map((c) => (
+                      <option key={c.name} value={c.name}>
                         {c.name}
                       </option>
                     ))}
@@ -333,38 +375,38 @@ export default function ProductsManagementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Product Name</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Product Name / Variant *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 4 Way or 8 Way TPN DD"
+                  placeholder="e.g. 12 Module (12MM)"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">List Price (₹)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">List Price (₹) *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={formListPrice}
                     onChange={(e) => setFormListPrice(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Discount %</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Default Disc %</label>
                   <input
                     type="number"
                     min="0"
                     max="100"
                     value={formDiscount}
                     onChange={(e) => setFormDiscount(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono"
                   />
                 </div>
                 <div>
@@ -373,53 +415,91 @@ export default function ProductsManagementPage() {
                     type="number"
                     value={formGst}
                     onChange={(e) => setFormGst(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono"
                   />
                 </div>
               </div>
 
-              {/* Secure Signed Image Upload */}
-              <div className="pt-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Product Image (Supabase Signed Upload URL)
-                </label>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleFileUpload}
-                  className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100"
-                />
-                {uploadingImage && <p className="text-xs text-slate-400 mt-1">Generating signed URL & uploading...</p>}
-                {uploadedImageUrl && (
-                  <p className="text-xs text-emerald-600 font-semibold mt-1 truncate">
-                    ✓ Uploaded: {uploadedImageUrl}
-                  </p>
-                )}
-              </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Description (Optional)</label>
                 <textarea
                   rows={2}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  placeholder="Product specifications, size, or pack quantity..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
                 />
               </div>
 
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-100">
+              <div className="flex justify-end space-x-2 pt-3">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  onClick={() => setIsProductModalOpen(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm"
+                  disabled={isSavingProduct}
+                  className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-sm disabled:opacity-50"
                 >
-                  Save Product
+                  {isSavingProduct ? 'Saving...' : 'Save Product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Category Modal */}
+      {isCategoryModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <h3 className="text-lg font-extrabold text-slate-900 mb-1">Create New Category</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Add a new category for grouping electrical products. It will show up immediately in filters and the mobile catalog.
+            </p>
+
+            <form onSubmit={handleSaveCategory} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Category Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Distribution Boxes, MCB Isolators..."
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Category Icon / Emoji</label>
+                <input
+                  type="text"
+                  value={newCategoryIcon}
+                  onChange={(e) => setNewCategoryIcon(e.target.value)}
+                  placeholder="e.g. ▤, ▣, ⚡, 📦"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryModalOpen(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingCategory}
+                  className="px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm disabled:opacity-50"
+                >
+                  {isSavingCategory ? 'Saving...' : 'Create Category'}
                 </button>
               </div>
             </form>

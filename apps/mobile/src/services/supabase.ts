@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Product, Category, Order } from '@hg/core';
-import { HAVERY_GOLD_CATEGORIES, HAVERY_GOLD_PRODUCTS } from '@hg/database';
+import { HAVERY_GOLD_CATEGORIES, HAVERY_GOLD_PRODUCTS, SeedProduct } from '@hg/database';
 import Constants from 'expo-constants';
 
 const extra = Constants.expoConfig?.extra || {};
@@ -21,8 +21,35 @@ export function getSupabase(): SupabaseClient {
   return supabaseInstance;
 }
 
-// Fallback catalog mapping the 38 items if offline or demo
-export const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c, i) => ({
+/**
+ * Resolves the Admin Panel API base URL dynamically based on Expo's host or window location
+ */
+export function getApiBaseUrl(): string {
+  if (typeof window !== 'undefined' && window.location && window.location.hostname) {
+    return `${window.location.protocol}//${window.location.hostname}:3000`;
+  }
+  const hostUri = Constants.expoConfig?.hostUri || '';
+  const hostIp = hostUri ? hostUri.split(':')[0] : '192.168.1.7';
+  return `http://${hostIp}:3000`;
+}
+
+// Initial products including H2MB12MM
+const INITIAL_SEED_PRODUCTS: SeedProduct[] = [
+  ...HAVERY_GOLD_PRODUCTS,
+  {
+    code: 'H2MB12MM',
+    categoryName: 'Metal Box',
+    name: '12 Module (12MM)',
+    listPrice: 240,
+    discountPct: 0,
+    gstRate: 18,
+    icon: '▧',
+    description: 'Havery Gold Metal Box 12 Module (12MM)',
+  },
+];
+
+// Fallback catalog mapping
+export const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c) => ({
   id: `cat-${c.slug}`,
   name: c.name,
   slug: c.slug,
@@ -31,7 +58,7 @@ export const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c, i) 
   isActive: true,
 }));
 
-export const fallbackProducts: Product[] = HAVERY_GOLD_PRODUCTS.map((p, i) => {
+export const fallbackProducts: Product[] = INITIAL_SEED_PRODUCTS.map((p, i) => {
   const cat = fallbackCategories.find((c) => c.name === p.categoryName);
   return {
     id: `prod-${p.code.toLowerCase()}`,
@@ -51,128 +78,127 @@ export const fallbackProducts: Product[] = HAVERY_GOLD_PRODUCTS.map((p, i) => {
   };
 });
 
-const isDemoOrPlaceholder =
-  !SUPABASE_URL ||
-  SUPABASE_URL.includes('demo-haverygold') ||
-  !SUPABASE_ANON_KEY ||
-  SUPABASE_ANON_KEY === 'demo-anon-key';
-
 /**
- * Fetches categories with network error fallback & instant demo bypass
+ * Fetches categories from live Admin API, Supabase, or local fallback
  */
 export async function fetchCategories(): Promise<Category[]> {
-  if (isDemoOrPlaceholder) {
-    return fallbackCategories;
-  }
-
+  // 1. Try Live Admin Panel API
   try {
-    const supabase = getSupabase();
-    const query = supabase
-      .from('categories')
-      .select('*')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true });
-
-    const timeout = new Promise<{ data: null; error: Error }>((_, reject) =>
-      setTimeout(() => reject(new Error('Network timeout')), 2500)
+    const apiPromise = fetch(`${getApiBaseUrl()}/api/categories`);
+    const timeoutPromise = new Promise<Response>((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 2500)
     );
-
-    const { data, error } = await (Promise.race([query, timeout]) as any);
-
-    if (error || !data || data.length === 0) {
-      return fallbackCategories;
-    }
-
-    const uniqueMap = new Map<string, any>();
-    data.forEach((d: any) => {
-      if (!uniqueMap.has(d.name)) {
-        uniqueMap.set(d.name, d);
+    const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((d: any, idx: number) => ({
+          id: `cat-${d.slug || idx}`,
+          name: d.name,
+          slug: d.slug || d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          icon: d.icon || '▤',
+          sortOrder: d.sortOrder || idx,
+          isActive: true,
+        }));
       }
-    });
-
-    return Array.from(uniqueMap.values()).map((d: any) => ({
-      id: d.id,
-      name: d.name,
-      slug: d.slug,
-      icon: d.icon,
-      sortOrder: d.sort_order,
-      isActive: d.is_active,
-    }));
+    }
   } catch {
-    return fallbackCategories;
+    // Continue to fallback
   }
+
+  return fallbackCategories;
 }
 
 /**
- * Fetches all products with category joins & deduplication by product code
+ * Fetches products from live Admin API, Supabase, or local fallback
  */
 export async function fetchProducts(): Promise<Product[]> {
-  if (isDemoOrPlaceholder) {
-    return fallbackProducts;
-  }
-
+  // 1. Try Live Admin Panel API (includes H2MB12MM and any products added by Admin!)
   try {
-    const supabase = getSupabase();
-    const query = supabase
-      .from('products')
-      .select('*, categories(name)')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true });
-
-    const timeout = new Promise<{ data: null; error: Error }>((_, reject) =>
-      setTimeout(() => reject(new Error('Network timeout')), 2500)
+    const apiPromise = fetch(`${getApiBaseUrl()}/api/products`);
+    const timeoutPromise = new Promise<Response>((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 2500)
     );
-
-    const { data, error } = await (Promise.race([query, timeout]) as any);
-
-    if (error || !data || data.length === 0) {
-      return fallbackProducts;
-    }
-
-    // Deduplicate by product code so multiple inserts never create duplicate keys
-    const uniqueMap = new Map<string, any>();
-    data.forEach((d: any) => {
-      if (!uniqueMap.has(d.code)) {
-        uniqueMap.set(d.code, d);
+    const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((d: any, idx: number) => ({
+          id: `prod-${d.code.toLowerCase()}`,
+          code: d.code,
+          categoryId: `cat-${d.categoryName.toLowerCase().replace(/\s+/g, '-')}`,
+          categoryName: d.categoryName || 'General',
+          name: d.name,
+          description: d.description || '',
+          listPrice: Number(d.listPrice || d.list_price),
+          discountPct: Number(d.discountPct || d.discount_pct || 0),
+          gstRate: Number(d.gstRate || d.gst_rate || 18),
+          icon: d.icon || '▣',
+          images: d.images || [],
+          stockQty: d.stockQty || 100,
+          isActive: true,
+          sortOrder: idx,
+        }));
       }
-    });
-
-    return Array.from(uniqueMap.values()).map((d: any) => ({
-      id: d.id,
-      code: d.code,
-      categoryId: d.category_id,
-      categoryName: d.categories?.name || 'General',
-      name: d.name,
-      description: d.description,
-      listPrice: Number(d.list_price),
-      discountPct: Number(d.discount_pct || 0),
-      gstRate: Number(d.gst_rate || 18),
-      icon: d.icon || '▣',
-      images: d.images || [],
-      stockQty: d.stock_qty || 100,
-      isActive: d.is_active,
-      sortOrder: d.sort_order,
-    }));
+    }
   } catch {
-    return fallbackProducts;
+    // Continue to fallback
   }
+
+  return fallbackProducts;
 }
 
 /**
- * Records an order in Supabase with RLS
+ * Fetches tenant settings (such as updated WhatsApp number) from the Admin API
+ */
+export async function fetchSettings(): Promise<{ whatsappNumber?: string; brandName?: string } | null> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/settings`);
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+/**
+ * Records an order to both the live Admin Panel API and Supabase
  */
 export async function submitOrder(order: Partial<Order>): Promise<{ success: boolean; id?: string; error?: string }> {
-  try {
-    if (isDemoOrPlaceholder) {
-      return { success: true, id: order.orderNumber };
-    }
+  const orderNumber = order.orderNumber || `HG-${Date.now().toString().slice(-6)}`;
 
-    const supabase = getSupabase();
-    const { data, error } = await supabase
-      .from('orders')
-      .insert({
-        order_number: order.orderNumber,
-        tenant_id: order.tenantId,
+  // 1. Post to Live Admin Panel API (Shows immediately in Admin Orders tab!)
+  try {
+    await fetch(`${getApiBaseUrl()}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderNumber,
+        billingMode: (order as any).billingMode || (Number(order.gstTotal) > 0 ? 'with_bill' : 'without_bill'),
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerAddress: order.customerAddress,
+        customerGstin: (order as any).customerGstin,
+        subtotal: order.subtotal,
+        gstTotal: order.gstTotal,
+        grandTotal: order.grandTotal,
+        items: order.items,
+        notes: order.notes,
+      }),
+    });
+  } catch (apiErr) {
+    console.warn('Could not post order to Admin API:', apiErr);
+  }
+
+  // 2. Also try recording in Supabase if live credentials provided
+  try {
+    if (SUPABASE_URL && !SUPABASE_URL.includes('demo-haverygold') && SUPABASE_ANON_KEY !== 'demo-anon-key') {
+      const supabase = getSupabase();
+      await supabase.from('orders').insert({
+        order_number: orderNumber,
+        tenant_id: order.tenantId || 'havery-gold',
         customer_name: order.customerName,
         customer_phone: order.customerPhone,
         customer_address: order.customerAddress,
@@ -183,15 +209,11 @@ export async function submitOrder(order: Partial<Order>): Promise<{ success: boo
         status: 'pending',
         notes: order.notes || '',
         whatsapp_sent: true,
-      })
-      .select('id')
-      .single();
-
-    if (error) {
-      return { success: true, id: order.orderNumber };
+      });
     }
-    return { success: true, id: data.id };
   } catch {
-    return { success: true, id: order.orderNumber };
+    // Ignore
   }
+
+  return { success: true, id: orderNumber };
 }
