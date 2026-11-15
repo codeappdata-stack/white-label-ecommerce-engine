@@ -101,7 +101,7 @@ export const OrderItemInputSchema = z.object({
 export const OrderCreateSchema = z.object({
   customerName: z.string().min(2, 'Customer name must be at least 2 characters').max(100),
   customerPhone: z.string().regex(PhoneRegex, 'Enter a valid 10-15 digit phone number'),
-  customerAddress: z.string().min(5, 'Delivery address must be at least 5 characters').max(300),
+  customerAddress: z.string().max(300).optional().default(''),
   items: z.array(OrderItemInputSchema).min(1, 'Order must contain at least one item'),
   notes: z.string().max(500).optional(),
 });

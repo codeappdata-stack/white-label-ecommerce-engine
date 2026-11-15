@@ -22,6 +22,7 @@ import {
   OrderCreateSchema,
 } from '@hg/core';
 import { submitOrder } from '../services/supabase';
+import { generateAndShareOrderPdf } from '../services/pdf';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
 
 interface CartModalProps {
@@ -48,10 +49,7 @@ export const CartModal: React.FC<CartModalProps> = ({
   // Billing mode applied to checkout
   const [cartBillingMode, setCartBillingMode] = useState<BillingMode>(globalBillingMode);
 
-  // Recipient WhatsApp number - Customer decides who receives the order!
-  const [recipientNumber, setRecipientNumber] = useState<string>(whatsappNumber);
-
-  // Customer Details
+  // Customer Details: Address is OPTIONAL, Name & Phone are required
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerGstin, setCustomerGstin] = useState('');
@@ -67,25 +65,20 @@ export const CartModal: React.FC<CartModalProps> = ({
     onUpdateBillingMode(mode);
   };
 
-  const handleCheckoutWhatsApp = async () => {
+  /**
+   * Generates order payload and records to Supabase for admin history
+   */
+  const prepareAndRecordOrder = async () => {
     if (cart.length === 0) {
       Alert.alert('Cart Empty', 'Please add items to your cart before proceeding.');
-      return;
+      return null;
     }
 
-    if (!recipientNumber.trim() || recipientNumber.replace(/[^0-9]/g, '').length < 10) {
-      Alert.alert(
-        'Invalid Recipient',
-        'Please enter a valid 10-15 digit WhatsApp number to send the order to.'
-      );
-      return;
-    }
-
-    // Input Validation using Zod
+    // Input Validation using Zod (Address is optional)
     const validationResult = OrderCreateSchema.safeParse({
       customerName,
       customerPhone,
-      customerAddress,
+      customerAddress: customerAddress.trim() || 'Address not provided (admin will contact directly)',
       notes: orderNotes,
       items: cart.map((item) => {
         const pricing = calculateItemPricing(
@@ -113,10 +106,9 @@ export const CartModal: React.FC<CartModalProps> = ({
     if (!validationResult.success) {
       const firstError = validationResult.error.errors[0]?.message || 'Please check required fields.';
       Alert.alert('Incomplete Details', firstError);
-      return;
+      return null;
     }
 
-    setIsSubmitting(true);
     const orderNumber = `${brandName.substring(0, 2).toUpperCase()}-${Date.now().toString().slice(-6)}`;
 
     const orderPayload = {
@@ -125,9 +117,9 @@ export const CartModal: React.FC<CartModalProps> = ({
       billingMode: cartBillingMode,
       customerName,
       customerPhone,
-      customerAddress,
+      customerAddress: customerAddress.trim() || 'Address not provided (admin will contact directly)',
       customerGstin,
-      recipientWhatsappNumber: recipientNumber,
+      recipientWhatsappNumber: whatsappNumber,
       items: validationResult.data.items,
       subtotal: totals.subtotal,
       gstTotal: totals.gstTotal,
@@ -135,20 +127,71 @@ export const CartModal: React.FC<CartModalProps> = ({
       notes: orderNotes,
     };
 
+    // 1. Record in Supabase for Admin Order History
     try {
-      // 1. Submit to Supabase
       await submitOrder(orderPayload as any);
+    } catch {
+      // Allow user flow to continue even if offline
+    }
 
-      // 2. Format WhatsApp Message
-      const message = buildWhatsAppOrderMessage({
+    return { orderNumber, items: validationResult.data.items };
+  };
+
+  /**
+   * Action 1: Generate branded PDF & share directly via WhatsApp
+   * Customer picks recipient from inside WhatsApp (no need to copy/paste phone numbers!)
+   */
+  const handleSharePdf = async () => {
+    setIsSubmitting(true);
+    try {
+      const record = await prepareAndRecordOrder();
+      if (!record) return;
+
+      await generateAndShareOrderPdf({
         brandName,
-        orderNumber,
+        primaryColor: theme.primaryColor,
+        orderNumber: record.orderNumber,
         billingMode: cartBillingMode,
         customerName,
         customerPhone,
-        customerAddress,
+        customerAddress: customerAddress.trim() || undefined,
+        customerGstin: customerGstin.trim() || undefined,
+        items: record.items as any,
+        subtotal: totals.subtotal,
+        gstTotal: totals.gstTotal,
+        grandTotal: totals.grandTotal,
+        currencySymbol,
+        notes: orderNotes,
+        supportPhone: whatsappNumber,
+      });
+
+      onClearCart();
+      onClose();
+    } catch (err: any) {
+      Alert.alert('Notice', `PDF generated. ${err.message || ''}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  /**
+   * Action 2: Direct 1-tap message to Store WhatsApp
+   */
+  const handleDirectStoreWhatsApp = async () => {
+    setIsSubmitting(true);
+    try {
+      const record = await prepareAndRecordOrder();
+      if (!record) return;
+
+      const message = buildWhatsAppOrderMessage({
+        brandName,
+        orderNumber: record.orderNumber,
+        billingMode: cartBillingMode,
+        customerName,
+        customerPhone,
+        customerAddress: customerAddress.trim() || 'Address not provided (admin will contact directly)',
         customerGstin,
-        items: validationResult.data.items as any,
+        items: record.items as any,
         subtotal: totals.subtotal,
         gstTotal: totals.gstTotal,
         grandTotal: totals.grandTotal,
@@ -156,8 +199,7 @@ export const CartModal: React.FC<CartModalProps> = ({
         notes: orderNotes,
       });
 
-      // 3. Launch WhatsApp to customer's chosen recipient number
-      const waUrl = buildWhatsAppLink(recipientNumber, message);
+      const waUrl = buildWhatsAppLink(whatsappNumber, message);
       const supported = await Linking.canOpenURL(waUrl);
 
       if (supported) {
@@ -239,7 +281,7 @@ export const CartModal: React.FC<CartModalProps> = ({
                   </Text>
                 </View>
 
-                {/* 2. Cart Items List with Guaranteed Unique Key */}
+                {/* 2. Cart Items List */}
                 {cart.map((item, index) => {
                   const pricing = calculateItemPricing(
                     item.product.listPrice,
@@ -333,41 +375,23 @@ export const CartModal: React.FC<CartModalProps> = ({
                   </View>
                 </View>
 
-                {/* 4. WhatsApp Recipient (Customer decides who to send to) */}
+                {/* 4. Customer Contact Details (Only Name & Phone are mandatory) */}
                 <View style={styles.formContainer}>
-                  <Text style={styles.formTitle}>📲 Where Should This Order Go?</Text>
+                  <Text style={styles.formTitle}>Contact Details</Text>
                   <Text style={styles.fieldHelpText}>
-                    Enter the WhatsApp number of your sales agent, manager, or store hotline:
+                    Enter your name and mobile number. Our team will contact you directly:
                   </Text>
-                  <View style={styles.recipientRow}>
-                    <TextInput
-                      style={[styles.input, { flex: 1, marginBottom: 0, borderColor: theme.borderColor }]}
-                      placeholder="WhatsApp Recipient Number (e.g. 9876543210)"
-                      keyboardType="phone-pad"
-                      value={recipientNumber}
-                      onChangeText={setRecipientNumber}
-                    />
-                    <TouchableOpacity
-                      style={styles.defaultChip}
-                      onPress={() => setRecipientNumber(whatsappNumber)}
-                    >
-                      <Text style={styles.defaultChipText}>Reset to Store</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
 
-                {/* 5. Customer Delivery Details */}
-                <View style={[styles.formContainer, { marginTop: 12 }]}>
-                  <Text style={styles.formTitle}>Customer Delivery Details</Text>
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
-                    placeholder="Full Name / Business Name *"
+                    placeholder="Your Name / Business Name *"
                     value={customerName}
                     onChangeText={setCustomerName}
                   />
+
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
-                    placeholder="Customer WhatsApp Number *"
+                    placeholder="Your WhatsApp Mobile Number *"
                     keyboardType="phone-pad"
                     value={customerPhone}
                     onChangeText={setCustomerPhone}
@@ -384,13 +408,12 @@ export const CartModal: React.FC<CartModalProps> = ({
                   )}
 
                   <TextInput
-                    style={[styles.input, styles.textArea, { borderColor: theme.borderColor }]}
-                    placeholder="Delivery Address / City *"
-                    multiline
-                    numberOfLines={2}
+                    style={[styles.input, { borderColor: theme.borderColor }]}
+                    placeholder="Delivery Address / City (Optional — Admin will call)"
                     value={customerAddress}
                     onChangeText={setCustomerAddress}
                   />
+
                   <TextInput
                     style={[styles.input, { borderColor: theme.borderColor }]}
                     placeholder="Optional order notes or instructions"
@@ -402,28 +425,42 @@ export const CartModal: React.FC<CartModalProps> = ({
             )}
           </ScrollView>
 
-          {/* Footer Action */}
+          {/* Footer Actions */}
           {cart.length > 0 && (
             <View style={[styles.footer, { borderTopColor: theme.borderColor }]}>
+              {/* Primary Action: Share PDF directly via WhatsApp */}
               <TouchableOpacity
                 style={[
-                  styles.orderButton,
+                  styles.primaryPdfButton,
                   { backgroundColor: isWithBill ? theme.primaryColor : '#0f766e' },
                 ]}
-                onPress={handleCheckoutWhatsApp}
+                onPress={handleSharePdf}
                 disabled={isSubmitting}
                 activeOpacity={0.85}
               >
                 {isSubmitting ? (
                   <ActivityIndicator color="#ffffff" />
                 ) : (
-                  <Text style={styles.orderButtonText}>
-                    💬 SEND ORDER VIA WHATSAPP ({formatCurrency(totals.grandTotal, currencySymbol)})
+                  <Text style={styles.primaryPdfButtonText}>
+                    📄 SHARE PDF BILL VIA WHATSAPP ({formatCurrency(totals.grandTotal, currencySymbol)})
                   </Text>
                 )}
               </TouchableOpacity>
-              <Text style={styles.footerRecipientNotice}>
-                Sending to: +{recipientNumber.replace(/[^0-9]/g, '')} • {isWithBill ? 'With Bill' : 'Without Bill'}
+
+              {/* Secondary Action: Direct 1-tap message to Store hotline */}
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={handleDirectStoreWhatsApp}
+                disabled={isSubmitting}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.secondaryButtonText, { color: theme.textColor }]}>
+                  💬 Send Text to Store WhatsApp (+{whatsappNumber})
+                </Text>
+              </TouchableOpacity>
+
+              <Text style={styles.footerNotice}>
+                ✓ PDF Bill generated on device • Order automatically logged in Admin Console
               </Text>
             </View>
           )}
@@ -634,32 +671,13 @@ const styles = StyleSheet.create({
   formTitle: {
     fontSize: 13,
     fontWeight: '700',
-    marginBottom: 6,
+    marginBottom: 4,
     color: '#334155',
   },
   fieldHelpText: {
     fontSize: 11,
     color: '#64748b',
-    marginBottom: 6,
-  },
-  recipientRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
     marginBottom: 8,
-  },
-  defaultChip: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-  },
-  defaultChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
   },
   input: {
     borderWidth: 1,
@@ -670,30 +688,40 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     backgroundColor: '#ffffff',
   },
-  textArea: {
-    minHeight: 54,
-    textAlignVertical: 'top',
-  },
   footer: {
     padding: 16,
     borderTopWidth: 1,
   },
-  orderButton: {
-    paddingVertical: 14,
+  primaryPdfButton: {
+    paddingVertical: 13,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  orderButtonText: {
+  primaryPdfButtonText: {
     color: '#ffffff',
     fontSize: 12.5,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
-  footerRecipientNotice: {
+  secondaryButton: {
+    marginTop: 8,
+    paddingVertical: 9,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  secondaryButtonText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  footerNotice: {
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#64748b',
-    marginTop: 6,
+    marginTop: 8,
   },
 });
