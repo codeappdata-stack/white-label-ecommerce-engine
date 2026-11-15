@@ -168,7 +168,18 @@ export const CartModal: React.FC<CartModalProps> = ({
       onClearCart();
       onClose();
     } catch (err: any) {
-      Alert.alert('Notice', `PDF generated. ${err.message || ''}`);
+      console.warn('PDF share notice:', err);
+      Alert.alert(
+        'Order Logged',
+        'Order recorded in admin. Would you like to send the bill details via WhatsApp message?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Send on WhatsApp',
+            onPress: () => handleDirectStoreWhatsApp(),
+          },
+        ]
+      );
     } finally {
       setIsSubmitting(false);
     }

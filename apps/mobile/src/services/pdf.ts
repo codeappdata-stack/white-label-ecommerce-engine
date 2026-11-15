@@ -1,5 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system';
+import { Platform } from 'react-native';
 import { BillingMode, OrderItem, formatCurrency } from '@hg/core';
 
 export interface GeneratePdfParams {
@@ -284,26 +286,52 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
 }
 
 /**
- * Generates the PDF file and opens native WhatsApp / System share sheet
+ * Generates the PDF file, copies it to shareable storage, and opens native WhatsApp / System share sheet
  */
 export async function generateAndShareOrderPdf(params: GeneratePdfParams): Promise<void> {
   const html = buildOrderHtml(params);
 
-  // 1. Generate clean PDF file
+  // 1. Generate PDF file via expo-print
   const { uri } = await Print.printToFileAsync({
     html,
     base64: false,
   });
 
-  // 2. Open native sharing (allows choosing WhatsApp directly)
+  // 2. Prepare persistent, shareable path in document/cache directory
+  const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
+  const cleanOrderNum = params.orderNumber.replace(/[^a-zA-Z0-9_-]/g, '');
+  const destinationFilename = `${params.brandName.replace(/\s+/g, '-')}-Order-${cleanOrderNum}.pdf`;
+  const destinationUri = `${baseDir}${destinationFilename}`;
+
+  // Copy to safe shareable location so FileProvider has full read access
+  try {
+    await FileSystem.copyAsync({
+      from: uri,
+      to: destinationUri,
+    });
+  } catch (copyErr) {
+    console.warn('FileSystem copy fallback:', copyErr);
+  }
+
+  // 3. Resolve Content URI on Android (converts file:/// to content:// for FileProvider)
+  let shareTarget = destinationUri;
+  if (Platform.OS === 'android') {
+    try {
+      shareTarget = await FileSystem.getContentUriAsync(destinationUri);
+    } catch {
+      shareTarget = destinationUri;
+    }
+  }
+
+  // 4. Open native sharing (allows choosing WhatsApp directly)
   const isAvailable = await Sharing.isAvailableAsync();
   if (isAvailable) {
-    await Sharing.shareAsync(uri, {
+    await Sharing.shareAsync(shareTarget, {
       mimeType: 'application/pdf',
       dialogTitle: `${params.brandName} Order #${params.orderNumber}`,
       UTI: 'com.adobe.pdf',
     });
   } else {
-    throw new Error('Sharing is not available on this device');
+    throw new Error('Sharing is not supported on this device');
   }
 }
