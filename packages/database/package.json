@@ -1,0 +1,17 @@
+{
+  "name": "@hg/database",
+  "version": "1.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w"
+  },
+  "dependencies": {
+    "@hg/core": "*",
+    "@supabase/supabase-js": "^2.44.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.3"
+  }
+}

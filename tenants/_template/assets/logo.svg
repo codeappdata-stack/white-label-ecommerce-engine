@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c91f31" />
+      <stop offset="100%" stop-color="#8b0012" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="50%" stop-color="#ffd700" />
+      <stop offset="100%" stop-color="#b8860b" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.3" />
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="100" fill="url(#bgGrad)" />
+  <rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="url(#goldGrad)" stroke-width="6" opacity="0.8" />
+  
+  <!-- Electrical Hexagon Emblem -->
+  <polygon points="256,90 376,160 376,300 256,370 136,300 136,160" fill="none" stroke="url(#goldGrad)" stroke-width="8" filter="url(#shadow)" />
+  
+  <!-- Lightning Bolt -->
+  <path d="M275 140 L200 245 L250 245 L235 320 L315 215 L265 215 Z" fill="url(#goldGrad)" filter="url(#shadow)" />
+
+  <!-- Brand Typography -->
+  <text x="256" y="420" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="4">HAVERY</text>
+  <text x="256" y="465" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="800" fill="url(#goldGrad)" text-anchor="middle" letter-spacing="6">GOLD</text>
+</svg>

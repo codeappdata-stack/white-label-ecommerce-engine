@@ -1,0 +1,28 @@
+{
+  "name": "white-label-ecommerce",
+  "version": "1.0.0",
+  "description": "Multi-tenant white-label e-commerce platform with automated APK generation and Supabase isolation",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:client": "tsx scripts/build-client.ts",
+    "seed": "tsx scripts/seed.ts",
+    "tenant:create": "tsx scripts/create-tenant.ts",
+    "tenant:verify": "tsx scripts/verify-tenant.ts",
+    "dev:admin": "npm run dev --workspace=apps/admin",
+    "build:admin": "npm run build --workspace=apps/admin",
+    "start:admin": "npm run start --workspace=apps/admin",
+    "dev:mobile": "npm run start --workspace=apps/mobile",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.9",
+    "dotenv": "^16.4.5",
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.3",
+    "zod": "^3.23.8"
+  }
+}
