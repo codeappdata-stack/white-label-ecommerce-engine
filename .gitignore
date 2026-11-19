@@ -10,6 +10,7 @@ build/
 out/
 *.apk
 *.aab
+*.tsbuildinfo
 
 # Mobile native build artifacts
 apps/mobile/android/

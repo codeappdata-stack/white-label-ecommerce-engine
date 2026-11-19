@@ -1,16 +1,20 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { formatCurrency, OrderStatus } from '@hg/core';
+import React, { useState, useEffect, useMemo } from 'react';
+import { formatCurrency, OrderStatus, buildOrderSlipHtml, SlipItem } from '@hg/core';
 import { activeTenantConfig } from '@/lib/tenant';
 import { TableSkeleton } from '@/components/Skeletons';
+import { PrintEstimateModal } from '@/components/PrintEstimateModal';
+import { SAMPLE_ORDER_0121 } from '@/lib/sampleOrder';
 
 interface AdminOrder {
   id: string;
   orderNumber: string;
+  customerCode?: string;
   billingMode?: 'with_bill' | 'without_bill';
   customerName: string;
   customerPhone: string;
+  customerTtNumber?: string;
   customerAddress?: string;
   customerGstin?: string;
   subtotal: number;
@@ -23,12 +27,84 @@ interface AdminOrder {
   createdAt: string;
 }
 
+function parseOrderItems(order: AdminOrder): SlipItem[] {
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    return order.items.map((it: any) => ({
+      name: it.productName || it.name || it.product?.name || 'Item',
+      quantity: Number(it.quantity || it.qty || 1),
+      unit: it.unit || 'Nos',
+      amount: Number(
+        it.finalPrice !== undefined
+          ? it.finalPrice
+          : it.subtotal !== undefined
+          ? it.subtotal
+          : it.amount !== undefined
+          ? it.amount
+          : (Number(it.price || it.listPrice || 0) * (Number(it.quantity) || 1))
+      ),
+    }));
+  }
+
+  if (order.itemsSummary) {
+    const parts = order.itemsSummary.split(',');
+    return parts.map((p: string) => {
+      const match = p.trim().match(/^(.*?)(?:\s*\((?:x)?(\d+)\))?$/);
+      const name = match && match[1] ? match[1].trim() : p.trim();
+      const quantity = match && match[2] ? parseInt(match[2], 10) : 1;
+      return {
+        name,
+        quantity,
+        unit: 'Nos',
+        amount: 0,
+      };
+    });
+  }
+
+  return [];
+}
+
 export default function OrdersManagementPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [dateFilter, setDateFilter] = useState<string>('all');
+  const [customFromDate, setCustomFromDate] = useState<string>('');
+  const [customToDate, setCustomToDate] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [selectedPrintOrder, setSelectedPrintOrder] = useState<AdminOrder | null>(null);
+  const [printPaperSize, setPrintPaperSize] = useState<'A6' | 'A5'>('A6');
+  const [selectedEstimateOrder, setSelectedEstimateOrder] = useState<any | null>(null);
+
+  const handlePrintOrder = (order: AdminOrder, paperSize: 'A6' | 'A5') => {
+    const slipItems = parseOrderItems(order);
+    const html = buildOrderSlipHtml({
+      paperSize,
+      orderNumber: order.orderNumber,
+      orderDate: order.createdAt,
+      billingMode: order.billingMode,
+      customerName: order.customerName,
+      customerCode: order.customerCode,
+      customerPhone: order.customerPhone,
+      customerGstin: order.customerGstin,
+      items: slipItems,
+      subtotal: order.subtotal,
+      gstTotal: order.gstTotal,
+      grandTotal: order.grandTotal,
+      brandName: activeTenantConfig.brandName,
+    });
+
+    const printWindow = window.open('', '_blank', 'width=700,height=900');
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        printWindow.print();
+      }, 250);
+    }
+  };
 
   const fetchLiveOrders = async () => {
     try {
@@ -78,10 +154,55 @@ export default function OrdersManagementPage() {
     }
   };
 
-  const filteredOrders = orders.filter((o) => {
-    if (statusFilter === 'All') return true;
-    return o.status === statusFilter.toLowerCase();
-  });
+  // Filter orders by status and date
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      // 1. Status Filter
+      if (statusFilter !== 'All' && o.status !== statusFilter.toLowerCase()) {
+        return false;
+      }
+
+      // 2. Date Filter
+      if (dateFilter === 'all') return true;
+
+      const orderDate = new Date(o.createdAt);
+      const now = new Date();
+      const orderDateString = orderDate.toDateString();
+      const todayString = now.toDateString();
+
+      if (dateFilter === 'today') {
+        return orderDateString === todayString;
+      }
+
+      if (dateFilter === 'yesterday') {
+        const yesterday = new Date(now);
+        yesterday.setDate(now.getDate() - 1);
+        return orderDateString === yesterday.toDateString();
+      }
+
+      if (dateFilter === 'this_week') {
+        const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        return orderDate >= oneWeekAgo;
+      }
+
+      if (dateFilter === 'this_month') {
+        return (
+          orderDate.getMonth() === now.getMonth() &&
+          orderDate.getFullYear() === now.getFullYear()
+        );
+      }
+
+      if (dateFilter === 'custom') {
+        const from = customFromDate ? new Date(customFromDate + 'T00:00:00') : null;
+        const to = customToDate ? new Date(customToDate + 'T23:59:59') : null;
+        if (from && orderDate < from) return false;
+        if (to && orderDate > to) return false;
+        return true;
+      }
+
+      return true;
+    });
+  }, [orders, statusFilter, dateFilter, customFromDate, customToDate]);
 
   const getStatusBadge = (status: OrderStatus) => {
     switch (status) {
@@ -108,7 +229,7 @@ export default function OrdersManagementPage() {
           <div className="flex items-center space-x-2">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Customer Orders</h1>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 animate-pulse">
-              ● Live Sync
+              ● Live Sync Active
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -117,17 +238,76 @@ export default function OrdersManagementPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleManualRefresh}
-          disabled={isRefreshing}
-          className="self-start sm:self-auto px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 shadow-sm transition flex items-center space-x-1.5"
-        >
-          <span>🔄</span>
-          <span>{isRefreshing ? 'Checking...' : 'Refresh Orders'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setSelectedEstimateOrder(SAMPLE_ORDER_0121)}
+            className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold rounded-xl text-xs border border-amber-300 shadow-2xs transition flex items-center space-x-1.5"
+            title="Preview test order 0121 with 29 items (MOLI SAB)"
+          >
+            <span>🧪</span>
+            <span>Test Order 0121 (29 Items)</span>
+          </button>
+
+          <button
+            onClick={handleManualRefresh}
+            disabled={isRefreshing}
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 shadow-2xs transition flex items-center space-x-1.5"
+          >
+            <span>🔄</span>
+            <span>{isRefreshing ? 'Checking...' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filter Tabs */}
+      {/* Date & Period Filters */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-bold text-slate-600 mr-2">📅 Period:</span>
+          {[
+            { id: 'all', label: 'All History' },
+            { id: 'today', label: 'Today' },
+            { id: 'yesterday', label: 'Yesterday' },
+            { id: 'this_week', label: 'Past 7 Days' },
+            { id: 'this_month', label: 'This Month' },
+            { id: 'custom', label: 'Custom Range' },
+          ].map((df) => (
+            <button
+              key={df.id}
+              onClick={() => setDateFilter(df.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                dateFilter === df.id
+                  ? 'bg-red-600 text-white shadow-xs'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
+              }`}
+            >
+              {df.label}
+            </button>
+          ))}
+        </div>
+
+        {dateFilter === 'custom' && (
+          <div className="flex items-center space-x-2 text-xs">
+            <span className="text-slate-500 font-medium">From:</span>
+            <input
+              aria-label="Filter orders from date"
+              type="date"
+              value={customFromDate}
+              onChange={(e) => setCustomFromDate(e.target.value)}
+              className="px-2 py-1 border border-slate-300 rounded text-xs bg-slate-50"
+            />
+            <span className="text-slate-500 font-medium">To:</span>
+            <input
+              aria-label="Filter orders to date"
+              type="date"
+              value={customToDate}
+              onChange={(e) => setCustomToDate(e.target.value)}
+              className="px-2 py-1 border border-slate-300 rounded text-xs bg-slate-50"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Status Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         {['All', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((st) => (
           <button
@@ -150,9 +330,9 @@ export default function OrdersManagementPage() {
       ) : filteredOrders.length === 0 ? (
         <div className="bg-white rounded-xl border border-slate-200 p-12 text-center shadow-sm">
           <div className="text-4xl mb-3">📦</div>
-          <h3 className="text-base font-bold text-slate-800">No orders found</h3>
+          <h3 className="text-base font-bold text-slate-800">No orders match filter</h3>
           <p className="text-xs text-slate-500 mt-1">
-            When a customer clicks "SHARE PDF BILL" in the mobile app, the order logs here automatically.
+            Try switching date period to "All History" or placing a new order from the mobile app.
           </p>
         </div>
       ) : (
@@ -169,6 +349,7 @@ export default function OrdersManagementPage() {
                   <th className="px-4 py-3 text-right">18% GST</th>
                   <th className="px-4 py-3 text-right font-black text-slate-900">Grand Total</th>
                   <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3 text-center">Print Slip (A6 / A5)</th>
                   <th className="px-4 py-3 text-center">WhatsApp</th>
                 </tr>
               </thead>
@@ -193,6 +374,11 @@ export default function OrdersManagementPage() {
                       <td className="px-4 py-3">
                         <div className="font-bold text-slate-900">{o.customerName}</div>
                         <div className="text-slate-500 font-mono text-[11px]">📞 +{o.customerPhone}</div>
+                        {o.customerTtNumber && (
+                          <div className="text-amber-700 font-mono text-[11px] font-bold">
+                            TT Code: <span className="bg-amber-50 px-1 py-0.5 rounded border border-amber-200">{o.customerTtNumber}</span>
+                          </div>
+                        )}
                         {o.customerGstin && (
                           <div className="text-blue-600 font-mono text-[10px] font-bold">GSTIN: {o.customerGstin}</div>
                         )}
@@ -246,6 +432,33 @@ export default function OrdersManagementPage() {
                         </select>
                       </td>
 
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center space-x-1.5">
+                          <button
+                            onClick={() => setSelectedEstimateOrder(o)}
+                            className="px-2.5 py-1 text-[11px] font-black text-slate-900 bg-amber-400 hover:bg-amber-300 border border-amber-500 rounded shadow-xs transition flex items-center space-x-1"
+                            title="Print Estimate / Tax Invoice PDF (Centered A6 on A4 with Max Items per Page)"
+                          >
+                            <span>🖨️</span>
+                            <span>Estimate / Invoice</span>
+                          </button>
+                          <button
+                            onClick={() => handlePrintOrder(o, 'A6')}
+                            className="px-2 py-1 text-[11px] font-extrabold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded shadow-2xs transition"
+                            title="1-Click Print A6 Slip"
+                          >
+                            📄 A6
+                          </button>
+                          <button
+                            onClick={() => handlePrintOrder(o, 'A5')}
+                            className="px-2 py-1 text-[11px] font-extrabold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded shadow-2xs transition"
+                            title="1-Click Print A5 Sheet"
+                          >
+                            📑 A5
+                          </button>
+                        </div>
+                      </td>
+
                       <td className="px-4 py-3 text-center">
                         <a
                           href={`https://wa.me/${o.customerPhone}?text=Hello%20${encodeURIComponent(
@@ -267,6 +480,116 @@ export default function OrdersManagementPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {/* Slip Print & Paper Size Preview Modal */}
+      {selectedPrintOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[95vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            {/* Modal Top Bar */}
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  {selectedPrintOrder.billingMode === 'with_bill' ? 'Tax Invoice' : 'Estimate'} Slip — #{selectedPrintOrder.orderNumber}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Customer: <strong className="text-slate-800">{selectedPrintOrder.customerName}</strong>
+                </p>
+              </div>
+
+              {/* Paper Size Selector (A6 vs A5) */}
+              <div className="flex items-center bg-slate-200 p-1 rounded-xl">
+                <button
+                  onClick={() => setPrintPaperSize('A6')}
+                  className={`px-3 py-1.5 text-xs font-black rounded-lg transition ${
+                    printPaperSize === 'A6'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  📄 A6 Slip (105 × 148 mm)
+                </button>
+                <button
+                  onClick={() => setPrintPaperSize('A5')}
+                  className={`px-3 py-1.5 text-xs font-black rounded-lg transition ${
+                    printPaperSize === 'A5'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  📑 A5 Sheet (148 × 210 mm)
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => handlePrintOrder(selectedPrintOrder, printPaperSize)}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
+                >
+                  <span>🖨️</span>
+                  <span>Print {printPaperSize} Now</span>
+                </button>
+                <button
+                  onClick={() => setSelectedPrintOrder(null)}
+                  className="p-2 text-slate-400 hover:text-slate-600 font-bold text-sm rounded-lg hover:bg-slate-200 transition"
+                  title="Close Preview"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Paper Saving Notice */}
+            <div className="px-5 py-2 bg-amber-50 border-b border-amber-200 text-xs text-amber-900 flex items-center justify-between">
+              <span>
+                💡 <strong>Paper Saving Mode:</strong> {printPaperSize === 'A6' ? 'A6 slips fit 24–26 items per page (saves 75% paper - 4 slips per A4 sheet).' : 'A5 half-sheets fit up to 38 items per page (saves 50% paper - 2 slips per A4 sheet).'}
+              </span>
+              <span className="font-mono text-[11px] text-amber-700 font-bold">
+                Format: {printPaperSize === 'A6' ? '105 × 148 mm' : '148 × 210 mm'}
+              </span>
+            </div>
+
+            {/* Live Slip Preview */}
+            <div className="flex-1 overflow-y-auto p-4 bg-slate-100 flex justify-center">
+              <div
+                className="bg-white shadow-md border border-slate-300 rounded overflow-hidden"
+                style={{
+                  width: printPaperSize === 'A6' ? '380px' : '520px',
+                  minHeight: printPaperSize === 'A6' ? '536px' : '735px',
+                }}
+              >
+                <iframe
+                  title="Slip Preview"
+                  srcDoc={buildOrderSlipHtml({
+                    paperSize: printPaperSize,
+                    orderNumber: selectedPrintOrder.orderNumber,
+                    orderDate: selectedPrintOrder.createdAt,
+                    billingMode: selectedPrintOrder.billingMode,
+                    customerName: selectedPrintOrder.customerName,
+                    customerCode: selectedPrintOrder.customerCode,
+                    customerPhone: selectedPrintOrder.customerPhone,
+                    customerGstin: selectedPrintOrder.customerGstin,
+                    items: parseOrderItems(selectedPrintOrder),
+                    subtotal: selectedPrintOrder.subtotal,
+                    gstTotal: selectedPrintOrder.gstTotal,
+                    grandTotal: selectedPrintOrder.grandTotal,
+                    brandName: activeTenantConfig.brandName,
+                  })}
+                  className="w-full h-full min-h-[536px] border-none"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* New PDF Estimate / Tax Invoice Centered A6 on A4 Modal */}
+      {selectedEstimateOrder && (
+        <PrintEstimateModal
+          order={selectedEstimateOrder}
+          isOpen={Boolean(selectedEstimateOrder)}
+          onClose={() => setSelectedEstimateOrder(null)}
+        />
       )}
     </div>
   );

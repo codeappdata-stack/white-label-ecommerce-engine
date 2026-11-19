@@ -62,6 +62,7 @@ export interface Category {
   name: string;
   slug: string;
   icon?: string;
+  imageUrl?: string;
   sortOrder: number;
   isActive: boolean;
   createdAt?: string;
@@ -73,6 +74,9 @@ export interface Product {
   code: string;
   categoryId: string;
   categoryName?: string;
+  brand?: string;
+  colour?: string;
+  packing?: string;
   name: string;
   description?: string;
   listPrice: number;

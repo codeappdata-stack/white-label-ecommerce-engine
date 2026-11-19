@@ -4,80 +4,57 @@ import { formatCurrency } from './math';
 export interface WhatsAppOrderMessageParams {
   brandName: string;
   orderNumber: string;
+  customerCode?: string;
   billingMode: BillingMode;
-  customerName: string;
-  customerPhone: string;
-  customerAddress: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerAddress?: string;
   customerGstin?: string;
   items: OrderItem[];
-  subtotal: number;
-  gstTotal: number;
-  grandTotal: number;
+  subtotal?: number;
+  gstTotal?: number;
+  grandTotal?: number;
   currencySymbol?: string;
   notes?: string;
 }
 
 /**
- * Builds a formatted WhatsApp text message for order transmission
+ * Builds a clean, simplified WhatsApp text message for order transmission
+ * Format:
+ * #NEW ORDER
+ * ORDER ID : XYZ
+ * UNQUIE CUSTOMER CODE : XYZ
+ * BILLING TYPE : WITH BILL OR ESTIMATE
+ * PRODUCT NAME - 10
+ *
+ * SENT VIA APP NAME
  */
 export function buildWhatsAppOrderMessage(params: WhatsAppOrderMessageParams): string {
-  const symbol = params.currencySymbol || '₹';
-  const lines: string[] = [];
   const isWithBill = params.billingMode === 'with_bill';
+  const lines: string[] = [];
 
-  lines.push(`🛍️ *NEW ORDER - ${params.brandName.toUpperCase()}*`);
-  lines.push(`Order ID: #${params.orderNumber}`);
-  lines.push('────────────────────────');
-  lines.push(
-    isWithBill
-      ? `📋 *BILLING TYPE:* 🧾 WITH GST BILL (Tax Invoice)`
-      : `📋 *BILLING TYPE:* 📄 WITHOUT BILL (Estimate / Cash)`
-  );
-  lines.push('────────────────────────');
-  lines.push(`👤 *Customer:* ${params.customerName}`);
-  lines.push(`📞 *Phone:* ${params.customerPhone}`);
-  if (params.customerGstin && params.customerGstin.trim()) {
-    lines.push(`🏢 *GSTIN:* ${params.customerGstin.trim()}`);
-  }
-  lines.push(`📍 *Delivery Address:* ${params.customerAddress}`);
+  lines.push('#NEW ORDER');
+  lines.push(`ORDER ID : #${params.orderNumber}`);
+  lines.push(`UNQUIE CUSTOMER CODE : ${params.customerCode || 'GUEST'}`);
+  lines.push(`BILLING TYPE : ${isWithBill ? 'WITH BILL' : 'ESTIMATE'}`);
 
-  if (params.notes && params.notes.trim().length > 0) {
-    lines.push(`📝 *Note:* ${params.notes.trim()}`);
+  if (params.customerName && params.customerName.trim()) {
+    lines.push(`CUSTOMER : ${params.customerName.trim()}`);
   }
 
-  lines.push('────────────────────────');
-  lines.push('*ITEMS ORDERED:*');
+  lines.push('');
 
-  params.items.forEach((item, index) => {
-    lines.push(
-      `${index + 1}. *${item.categoryName} — ${item.productName}* [Code: ${item.productCode}]`
-    );
-
-    if (isWithBill) {
-      lines.push(
-        `   Qty: ${item.quantity} × List ${formatCurrency(item.listPrice, symbol)} (Disc: ${item.discountPct}%) = Net ${formatCurrency(item.netPrice, symbol)}`
-      );
-      lines.push(
-        `   + GST (${item.gstRate}%): ${formatCurrency(item.gstAmount, symbol)} | Item Total: ${formatCurrency(item.finalPrice, symbol)}`
-      );
-    } else {
-      lines.push(
-        `   Qty: ${item.quantity} × List ${formatCurrency(item.listPrice, symbol)} (Disc: ${item.discountPct}%) = Amount ${formatCurrency(item.finalPrice, symbol)}`
-      );
-    }
+  params.items.forEach((item) => {
+    lines.push(`${item.productName} - ${item.quantity}`);
   });
 
-  lines.push('────────────────────────');
-  if (isWithBill) {
-    lines.push(`*Subtotal (Net):* ${formatCurrency(params.subtotal, symbol)}`);
-    lines.push(`*GST Total (18% Tax):* ${formatCurrency(params.gstTotal, symbol)}`);
-    lines.push(`*Grand Total (incl. GST):* ${formatCurrency(params.grandTotal, symbol)}`);
-  } else {
-    lines.push(`*Total Amount (Without Bill):* ${formatCurrency(params.grandTotal, symbol)}`);
-    lines.push(`_(No GST / Tax invoice included)_`);
+  if (params.notes && params.notes.trim().length > 0) {
+    lines.push('');
+    lines.push(`NOTE : ${params.notes.trim()}`);
   }
-  lines.push('────────────────────────');
-  lines.push(`_Sent via ${params.brandName} App_`);
+
+  lines.push('');
+  lines.push(`SENT VIA ${params.brandName.toUpperCase()} APP`);
 
   return lines.join('\n');
 }

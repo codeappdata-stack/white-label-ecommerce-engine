@@ -11,8 +11,17 @@ export async function OPTIONS() {
   return NextResponse.json({}, { headers: corsHeaders });
 }
 
-export async function GET() {
-  const orders = getOrders();
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const phone = searchParams.get('phone');
+  let orders = getOrders();
+  if (phone) {
+    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
+    orders = orders.filter((o) => {
+      const orderPhone = (o.customerPhone || '').replace(/[^0-9]/g, '').slice(-10);
+      return orderPhone === cleanPhone;
+    });
+  }
   return NextResponse.json(orders, { headers: corsHeaders });
 }
 

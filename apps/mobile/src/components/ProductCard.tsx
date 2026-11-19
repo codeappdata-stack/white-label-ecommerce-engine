@@ -8,12 +8,16 @@ interface ProductCardProps {
   product: Product;
   billingMode: BillingMode;
   onAddToCart: (product: Product, customDiscountPct: number, billingMode: BillingMode) => void;
+  isWishlisted?: boolean;
+  onToggleWishlist?: (product: Product) => void;
 }
 
 export const ProductCard = memo<ProductCardProps>(({
   product,
   billingMode,
   onAddToCart,
+  isWishlisted = false,
+  onToggleWishlist,
 }) => {
   const { theme, currencySymbol } = useTenantTheme();
 
@@ -40,55 +44,66 @@ export const ProductCard = memo<ProductCardProps>(({
 
   return (
     <View style={[styles.card, { borderColor: theme.borderColor }]}>
-      <LazyImage
-        uri={product.images && product.images.length > 0 ? product.images[0] : undefined}
-        fallbackIcon={product.icon}
-        height={116}
-        alt={product.name}
-      />
+      {/* Product Image & Wishlist Button */}
+      <View style={styles.imageWrapper}>
+        <LazyImage
+          uri={product.images && product.images.length > 0 ? product.images[0] : undefined}
+          fallbackIcon={product.icon}
+          height={116}
+          alt={product.name}
+        />
+        {onToggleWishlist && (
+          <TouchableOpacity
+            style={[styles.wishlistBtn, isWishlisted ? styles.wishlistBtnActive : {}]}
+            onPress={() => onToggleWishlist(product)}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.wishlistIconText}>{isWishlisted ? '❤️' : '🤍'}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <View style={styles.content}>
+        {/* Top Badges Row: Product Code & Brand */}
+        <View style={styles.badgesRow}>
+          <View style={styles.codeBadge}>
+            <Text style={styles.codeBadgeText}>{product.code}</Text>
+          </View>
+          {product.brand ? (
+            <View style={styles.brandBadge}>
+              <Text style={styles.brandBadgeText} numberOfLines={1}>{product.brand}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Product Name */}
         <Text style={[styles.name, { color: theme.textColor }]} numberOfLines={2}>
-          {product.categoryName} — {product.name}
-        </Text>
-        <Text style={[styles.code, { color: theme.mutedColor }]}>Code: {product.code}</Text>
-
-        <Text style={[styles.listPrice, { color: theme.textColor }]}>
-          List: {formatCurrency(pricing.listPrice, currencySymbol)}
+          {product.name}
         </Text>
 
-        {/* Dynamic Price Display syncing immediately with top With Bill / Without Bill toggle */}
-        {isWithBill ? (
-          <View style={styles.breakdown}>
-            <View style={styles.priceRow}>
-              <Text style={[styles.finalPriceText, { color: theme.primaryColor }]}>
-                {formatCurrency(pricing.finalPrice, currencySymbol)}
-              </Text>
-              <View style={[styles.badge, { backgroundColor: '#fee2e2' }]}>
-                <Text style={[styles.badgeText, { color: theme.primaryColor }]}>Incl. 18% GST</Text>
-              </View>
+        {/* Product Attributes: Colour & Packing */}
+        <View style={styles.attributesRow}>
+          {product.colour ? (
+            <View style={styles.attrPill}>
+              <Text style={styles.attrPillText} numberOfLines={1}>🎨 {product.colour}</Text>
             </View>
-            <Text style={styles.taxSplitText}>
-              Base: {formatCurrency(pricing.netPrice, currencySymbol)} + GST: {formatCurrency(pricing.gstAmount, currencySymbol)}
-            </Text>
-          </View>
-        ) : (
-          <View style={[styles.breakdown, styles.breakdownWithoutBill]}>
-            <View style={styles.priceRow}>
-              <Text style={[styles.finalPriceText, { color: '#0f766e' }]}>
-                {formatCurrency(pricing.finalPrice, currencySymbol)}
-              </Text>
-              <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
-                <Text style={[styles.badgeText, { color: '#166534' }]}>No Tax</Text>
-              </View>
+          ) : null}
+          {product.packing ? (
+            <View style={styles.attrPill}>
+              <Text style={styles.attrPillText} numberOfLines={1}>📦 {product.packing}</Text>
             </View>
-            <Text style={styles.noTaxSubtext}>
-              Estimate Rate {currentDiscount > 0 ? `(${currentDiscount}% off)` : ''}
-            </Text>
-          </View>
-        )}
+          ) : null}
+        </View>
 
-        {/* Discount Input */}
+        {/* List Price */}
+        <View style={styles.listPriceRow}>
+          <Text style={styles.listPriceLabel}>List Price:</Text>
+          <Text style={[styles.listPriceValue, { color: theme.mutedColor }]}>
+            {formatCurrency(pricing.listPrice, currencySymbol)}
+          </Text>
+        </View>
+
+        {/* Discount % Input */}
         <View style={styles.discountRow}>
           <Text style={styles.discountLabel}>Discount %:</Text>
           <TextInput
@@ -101,6 +116,43 @@ export const ProductCard = memo<ProductCardProps>(({
             maxLength={4}
           />
         </View>
+
+        {/* Sales Price Breakdown */}
+        {isWithBill ? (
+          <View style={styles.breakdown}>
+            <View style={styles.priceRow}>
+              <View>
+                <Text style={styles.salesPriceLabel}>Sales Price:</Text>
+                <Text style={[styles.finalPriceText, { color: theme.primaryColor }]}>
+                  {formatCurrency(pricing.finalPrice, currencySymbol)}
+                </Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: '#fee2e2' }]}>
+                <Text style={[styles.badgeText, { color: theme.primaryColor }]}>Incl. 18% GST</Text>
+              </View>
+            </View>
+            <Text style={styles.taxSplitText}>
+              Base: {formatCurrency(pricing.netPrice, currencySymbol)} + GST: {formatCurrency(pricing.gstAmount, currencySymbol)}
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.breakdown, styles.breakdownWithoutBill]}>
+            <View style={styles.priceRow}>
+              <View>
+                <Text style={styles.salesPriceLabel}>Sales Price:</Text>
+                <Text style={[styles.finalPriceText, { color: '#0f766e' }]}>
+                  {formatCurrency(pricing.finalPrice, currencySymbol)}
+                </Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
+                <Text style={[styles.badgeText, { color: '#166534' }]}>No Tax</Text>
+              </View>
+            </View>
+            <Text style={styles.noTaxSubtext}>
+              Estimate Rate {currentDiscount > 0 ? `(${currentDiscount}% off)` : ''}
+            </Text>
+          </View>
+        )}
 
         <TouchableOpacity
           style={[
@@ -130,45 +182,147 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 2.5,
   },
+  imageWrapper: {
+    position: 'relative',
+  },
+  wishlistBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+  },
+  wishlistBtnActive: {
+    backgroundColor: '#ffffff',
+  },
+  wishlistIconText: {
+    fontSize: 14,
+  },
   content: {
     padding: 10,
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 4,
+  },
+  codeBadge: {
+    backgroundColor: '#0f172a',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  codeBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  brandBadge: {
+    backgroundColor: '#fee2e2',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    flexShrink: 1,
+  },
+  brandBadgeText: {
+    color: '#b91c1c',
+    fontSize: 9.5,
+    fontWeight: '700',
   },
   name: {
     fontSize: 13,
     fontWeight: '700',
-    minHeight: 34,
-    lineHeight: 17,
+    minHeight: 32,
+    lineHeight: 16,
+    marginBottom: 4,
   },
-  code: {
+  attributesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginBottom: 6,
+  },
+  attrPill: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  attrPillText: {
+    fontSize: 9.5,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  listPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  listPriceLabel: {
     fontSize: 11,
-    marginTop: 2,
+    color: '#64748b',
+  },
+  listPriceValue: {
+    fontSize: 11,
+    fontWeight: '600',
+    textDecorationLine: 'line-through',
+  },
+  discountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 6,
   },
-  listPrice: {
-    fontSize: 13.5,
+  discountLabel: {
+    fontSize: 11,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  discountInput: {
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    fontSize: 11,
+    width: 58,
+    textAlign: 'center',
+    backgroundColor: '#f8fafc',
+    color: '#0f172a',
     fontWeight: '700',
-    marginBottom: 6,
   },
   breakdown: {
-    backgroundColor: '#fff5f5',
+    backgroundColor: '#fef2f2',
     borderRadius: 8,
-    padding: 7,
+    padding: 8,
     marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#fed7d7',
   },
   breakdownWithoutBill: {
     backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
   },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  salesPriceLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#475569',
+    textTransform: 'uppercase',
+  },
   finalPriceText: {
-    fontSize: 14,
-    fontWeight: '900',
+    fontSize: 15,
+    fontWeight: '800',
   },
   badge: {
     paddingHorizontal: 6,
@@ -177,53 +331,27 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 9.5,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: '700',
   },
   taxSplitText: {
-    fontSize: 10,
-    color: '#64748b',
+    fontSize: 9,
+    color: '#dc2626',
     marginTop: 3,
-    fontWeight: '500',
   },
   noTaxSubtext: {
-    fontSize: 10,
-    color: '#047857',
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  discountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  discountLabel: {
-    fontSize: 11,
-    color: '#475569',
-    fontWeight: '600',
-  },
-  discountInput: {
-    width: 52,
-    height: 30,
-    borderWidth: 1,
-    borderRadius: 6,
-    textAlign: 'center',
-    fontSize: 12,
-    paddingVertical: 1,
-    backgroundColor: '#ffffff',
-    fontWeight: '700',
+    fontSize: 9,
+    color: '#15803d',
+    marginTop: 3,
   },
   addButton: {
     paddingVertical: 8,
     borderRadius: 8,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   addButtonText: {
     color: '#ffffff',
-    fontWeight: '800',
-    fontSize: 12,
+    fontSize: 11,
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
 });

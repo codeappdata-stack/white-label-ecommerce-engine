@@ -1,0 +1,427 @@
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  generateEstimatePdf,
+  generateAlignmentTestPdf,
+  GeneratedPdfResult,
+  EstimateItem,
+} from '@/lib/pdfEstimateGenerator';
+import { PrintDensity, DocumentType, PRINT_CONFIG } from '@/lib/printConfig';
+import { activeTenantConfig } from '@/lib/tenant';
+
+export interface PrintOrderData {
+  id: string;
+  orderNumber: string;
+  customerCode?: string;
+  billingMode?: 'with_bill' | 'without_bill';
+  customerName: string;
+  customerPhone?: string;
+  customerAddress?: string;
+  customerGstin?: string;
+  createdAt: string;
+  subtotal?: number;
+  gstTotal?: number;
+  grandTotal?: number;
+  itemsSummary?: string;
+  items?: any[];
+}
+
+interface PrintEstimateModalProps {
+  order: PrintOrderData;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function parseEstimateItems(order: PrintOrderData): EstimateItem[] {
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    return order.items.map((it: any) => ({
+      name: it.productName || it.name || it.product?.name || 'Item',
+      quantity: Number(it.quantity || it.qty || 1),
+      unit: it.unit || 'Nos',
+      amount: Number(
+        it.finalPrice !== undefined
+          ? it.finalPrice
+          : it.subtotal !== undefined
+          ? it.subtotal
+          : it.amount !== undefined
+          ? it.amount
+          : Number(it.price || it.listPrice || 0) * (Number(it.quantity) || 1)
+      ),
+      hsn: it.hsn || it.hsnCode || '8536',
+    }));
+  }
+
+  if (order.itemsSummary) {
+    const parts = order.itemsSummary.split(',');
+    return parts.map((p: string) => {
+      const match = p.trim().match(/^(.*?)(?:\s*\((?:x)?(\d+)\))?$/);
+      const name = match && match[1] ? match[1].trim() : p.trim();
+      const quantity = match && match[2] ? parseInt(match[2], 10) : 1;
+      return {
+        name,
+        quantity,
+        unit: 'Nos',
+        amount: 0,
+        hsn: '8536',
+      };
+    });
+  }
+
+  return [];
+}
+
+export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModalProps) {
+  // Document Type: 'Estimate' or 'Tax Invoice'
+  const [docType, setDocType] = useState<DocumentType>(() => {
+    return order.billingMode === 'with_bill' ? 'Tax Invoice' : 'Estimate';
+  });
+
+  // Density setting: 'compact' | 'normal' | 'large'
+  const [density, setDensity] = useState<PrintDensity>('compact');
+
+  // Fine-tuning offsets (mm)
+  const [fineX, setFineX] = useState<number>(0);
+  const [fineY, setFineY] = useState<number>(0);
+  const [showBorder, setShowBorder] = useState<boolean>(false);
+  const [allowWrapping, setAllowWrapping] = useState<boolean>(false);
+
+  // Active view tab: 'order' or 'alignment'
+  const [activeTab, setActiveTab] = useState<'order' | 'alignment'>('order');
+
+  // Load saved preferences from localStorage on mount
+  useEffect(() => {
+    try {
+      const savedDensity = localStorage.getItem('hg_print_density') as PrintDensity;
+      if (savedDensity && PRINT_CONFIG.DENSITY_PRESETS[savedDensity]) {
+        setDensity(savedDensity);
+      }
+      const savedFineX = localStorage.getItem('hg_print_fine_x');
+      if (savedFineX !== null) {
+        setFineX(Number(savedFineX) || 0);
+      }
+      const savedFineY = localStorage.getItem('hg_print_fine_y');
+      if (savedFineY !== null) {
+        setFineY(Number(savedFineY) || 0);
+      }
+      const savedBorder = localStorage.getItem('hg_print_show_border');
+      if (savedBorder !== null) {
+        setShowBorder(savedBorder === 'true');
+      }
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, []);
+
+  // Update localStorage when settings change
+  const updateDensity = (d: PrintDensity) => {
+    setDensity(d);
+    try {
+      localStorage.setItem('hg_print_density', d);
+    } catch {}
+  };
+
+  const updateFineX = (val: number) => {
+    setFineX(val);
+    try {
+      localStorage.setItem('hg_print_fine_x', String(val));
+    } catch {}
+  };
+
+  const updateFineY = (val: number) => {
+    setFineY(val);
+    try {
+      localStorage.setItem('hg_print_fine_y', String(val));
+    } catch {}
+  };
+
+  const updateShowBorder = (val: boolean) => {
+    setShowBorder(val);
+    try {
+      localStorage.setItem('hg_print_show_border', String(val));
+    } catch {}
+  };
+
+  const resetOffsets = () => {
+    updateFineX(0);
+    updateFineY(0);
+  };
+
+  // Parse items
+  const items = useMemo(() => parseEstimateItems(order), [order]);
+
+  // Generate PDF result
+  const pdfResult = useMemo<GeneratedPdfResult | null>(() => {
+    if (!isOpen) return null;
+
+    if (activeTab === 'alignment') {
+      return generateAlignmentTestPdf(fineX, fineY);
+    }
+
+    return generateEstimatePdf({
+      documentType: docType,
+      orderId: order.orderNumber,
+      orderDate: order.createdAt,
+      customerName: order.customerName,
+      customerAddress: order.customerAddress || 'Customer Address, Counter Delivery',
+      customerGstin: order.customerGstin,
+      sellerGstin: '29AAACH7409R1ZZ',
+      items,
+      subtotal: order.subtotal,
+      gstAmount: order.gstTotal,
+      grandTotal: order.grandTotal,
+      density,
+      fineOffsetXmm: fineX,
+      fineOffsetYmm: fineY,
+      allowWrapping,
+      showBoxBorder: showBorder,
+    });
+  }, [
+    isOpen,
+    activeTab,
+    docType,
+    order,
+    items,
+    density,
+    fineX,
+    fineY,
+    allowWrapping,
+    showBorder,
+  ]);
+
+  if (!isOpen) return null;
+
+  const currentOriginX = (PRINT_CONFIG.BASE_OFFSET_X_MM + fineX).toFixed(1);
+  const currentOriginY = (PRINT_CONFIG.BASE_OFFSET_Y_MM + fineY).toFixed(1);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[96vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        {/* Top Header */}
+        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+          <div>
+            <div className="flex items-center space-x-2">
+              <span className="text-lg">🖨️</span>
+              <h3 className="text-base font-black text-slate-900 tracking-tight">
+                Print {docType} — Centered A6 on A4
+              </h3>
+              <span className="px-2 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 rounded-md">
+                Order #{order.orderNumber}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Customer: <strong className="text-slate-800">{order.customerName}</strong>
+              {order.customerPhone ? ` • +${order.customerPhone}` : ''}
+            </p>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => pdfResult?.download(`${docType}_${order.orderNumber}.pdf`)}
+              className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs rounded-xl border border-slate-300 shadow-2xs transition flex items-center space-x-1"
+              title="Download PDF file to computer"
+            >
+              <span>⬇️</span>
+              <span>Download PDF</span>
+            </button>
+
+            <button
+              onClick={() => pdfResult?.print()}
+              className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
+              title="Open System Print Dialog"
+            >
+              <span>🖨️</span>
+              <span>Print {docType} Now</span>
+            </button>
+
+            <button
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:text-slate-700 font-black text-sm rounded-lg hover:bg-slate-200 transition"
+              title="Close modal"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* Toolbar & Configuration Controls */}
+        <div className="px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs">
+          {/* Document Type Selector */}
+          <div className="flex items-center space-x-2">
+            <span className="font-bold text-slate-700">Document Type:</span>
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              <button
+                onClick={() => {
+                  setDocType('Estimate');
+                  setActiveTab('order');
+                }}
+                className={`px-3 py-1 text-xs font-black rounded-md transition ${
+                  docType === 'Estimate' && activeTab === 'order'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Estimate
+              </button>
+              <button
+                onClick={() => {
+                  setDocType('Tax Invoice');
+                  setActiveTab('order');
+                }}
+                className={`px-3 py-1 text-xs font-black rounded-md transition ${
+                  docType === 'Tax Invoice' && activeTab === 'order'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Tax Invoice
+              </button>
+            </div>
+          </div>
+
+          {/* Density Selector */}
+          <div className="flex items-center space-x-2">
+            <span className="font-bold text-slate-700">Density:</span>
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              {(['compact', 'normal', 'large'] as PrintDensity[]).map((d) => (
+                <button
+                  key={d}
+                  onClick={() => updateDensity(d)}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-md capitalize transition ${
+                    density === d
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Alignment Test Tab */}
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setActiveTab(activeTab === 'alignment' ? 'order' : 'alignment')}
+              className={`px-3 py-1 text-xs font-bold rounded-lg border transition flex items-center space-x-1.5 ${
+                activeTab === 'alignment'
+                  ? 'bg-amber-100 border-amber-300 text-amber-900 font-black'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span>🎯</span>
+              <span>{activeTab === 'alignment' ? 'Viewing Alignment Sheet' : 'Test Tray Alignment'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Fine-Tuning Calibration Drawer */}
+        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-bold text-slate-900 flex items-center space-x-1">
+              <span>📐</span>
+              <span>Fine-Tune Tray Position:</span>
+            </span>
+
+            {/* X Offset */}
+            <div className="flex items-center space-x-1.5">
+              <label htmlFor="fine-offset-x" className="font-mono text-slate-600 font-bold">X:</label>
+              <input
+                id="fine-offset-x"
+                type="number"
+                step="0.5"
+                min="-25"
+                max="25"
+                value={fineX}
+                onChange={(e) => updateFineX(parseFloat(e.target.value) || 0)}
+                className="w-16 px-1.5 py-0.5 border border-slate-300 rounded text-center font-mono font-bold text-xs bg-white"
+              />
+              <span className="text-[11px] text-slate-500">mm ({currentOriginX}mm)</span>
+            </div>
+
+            {/* Y Offset */}
+            <div className="flex items-center space-x-1.5">
+              <label htmlFor="fine-offset-y" className="font-mono text-slate-600 font-bold">Y:</label>
+              <input
+                id="fine-offset-y"
+                type="number"
+                step="0.5"
+                min="-25"
+                max="25"
+                value={fineY}
+                onChange={(e) => updateFineY(parseFloat(e.target.value) || 0)}
+                className="w-16 px-1.5 py-0.5 border border-slate-300 rounded text-center font-mono font-bold text-xs bg-white"
+              />
+              <span className="text-[11px] text-slate-500">mm ({currentOriginY}mm)</span>
+            </div>
+
+            {(fineX !== 0 || fineY !== 0) && (
+              <button
+                onClick={resetOffsets}
+                className="text-xs text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer"
+              >
+                ↺ Reset to Defaults
+              </button>
+            )}
+
+            {/* Show Box Border Checkbox */}
+            <label className="flex items-center space-x-1.5 cursor-pointer ml-2">
+              <input
+                type="checkbox"
+                checked={showBorder}
+                onChange={(e) => updateShowBorder(e.target.checked)}
+                className="rounded text-slate-900 focus:ring-0"
+              />
+              <span className="text-slate-600 font-medium">Draw cut border</span>
+            </label>
+          </div>
+
+          {/* Actual size hint badge */}
+          <div className="bg-amber-100/80 border border-amber-300 text-amber-900 px-2.5 py-0.5 rounded text-[11px] font-bold">
+            💡 Print at "100% / Actual Size" (no fit-to-page)
+          </div>
+        </div>
+
+        {/* Live PDF Preview Pane */}
+        <div className="flex-1 overflow-hidden bg-slate-100 flex flex-col items-center justify-center p-3">
+          {pdfResult?.dataUri ? (
+            <div className="w-full h-full max-h-[64vh] bg-white shadow-lg border border-slate-300 rounded-xl overflow-hidden flex flex-col">
+              <iframe
+                title="A4 Centered PDF Preview"
+                src={pdfResult.dataUri}
+                className="w-full h-full border-none"
+              />
+            </div>
+          ) : (
+            <div className="py-20 text-center text-slate-400">Generating PDF preview...</div>
+          )}
+        </div>
+
+        {/* Bottom Information Footer */}
+        <div className="px-5 py-2.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4 text-slate-600">
+            <span>
+              📄 Pages: <strong className="text-slate-900">{pdfResult?.totalPages || 1}</strong>
+            </span>
+            <span>
+              📦 Total Qty: <strong className="text-slate-900">{pdfResult?.totalQty || 0} Nos</strong>
+            </span>
+            <span>
+              💰 Grand Total:{' '}
+              <strong className="text-slate-900">
+                ₹{(pdfResult?.grandTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </strong>
+            </span>
+            <span>
+              📐 Box Area: <strong className="text-slate-900">105 × 148 mm</strong> (Centered on A4)
+            </span>
+          </div>
+
+          <div className="text-[11px] text-slate-500 font-medium">
+            Feed physical A6 paper centered in the printer tray.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

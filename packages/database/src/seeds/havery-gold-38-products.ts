@@ -3,26 +3,68 @@ export interface SeedCategory {
   slug: string;
   icon: string;
   sortOrder: number;
+  imageUrl?: string;
 }
 
 export interface SeedProduct {
   code: string;
   categoryName: string;
+  brand?: string;
   name: string;
+  colour?: string;
+  packing?: string;
   listPrice: number;
   discountPct: number;
+  withoutBillDiscountPct?: number;
   gstRate: number;
-  icon: string;
-  description: string;
+  icon?: string;
+  images?: string[];
+  description?: string;
 }
 
 export const HAVERY_GOLD_CATEGORIES: SeedCategory[] = [
-  { name: 'Premium Gold', slug: 'premium-gold', icon: '▣', sortOrder: 1 },
-  { name: 'Deluxe Gold', slug: 'deluxe-gold', icon: '▣', sortOrder: 2 },
-  { name: 'Royal Gold', slug: 'royal-gold', icon: '▣', sortOrder: 3 },
-  { name: 'Premium Single Door', slug: 'premium-single-door', icon: '▤', sortOrder: 4 },
-  { name: 'TPN Double Door', slug: 'tpn-double-door', icon: '▤', sortOrder: 5 },
-  { name: 'Metal Box', slug: 'metal-box', icon: '▧', sortOrder: 6 },
+  {
+    name: 'Premium Gold',
+    slug: 'premium-gold',
+    icon: '▣',
+    sortOrder: 1,
+    imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    name: 'Deluxe Gold',
+    slug: 'deluxe-gold',
+    icon: '▣',
+    sortOrder: 2,
+    imageUrl: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    name: 'Royal Gold',
+    slug: 'royal-gold',
+    icon: '▣',
+    sortOrder: 3,
+    imageUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    name: 'Premium Single Door',
+    slug: 'premium-single-door',
+    icon: '▤',
+    sortOrder: 4,
+    imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    name: 'TPN Double Door',
+    slug: 'tpn-double-door',
+    icon: '▤',
+    sortOrder: 5,
+    imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    name: 'Metal Box',
+    slug: 'metal-box',
+    icon: '▧',
+    sortOrder: 6,
+    imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=600&auto=format&fit=crop&q=80',
+  },
 ];
 
 export const HAVERY_GOLD_PRODUCTS: SeedProduct[] = [

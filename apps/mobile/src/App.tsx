@@ -15,36 +15,89 @@ import { TenantThemeProvider, useTenantTheme } from './theme/TenantThemeProvider
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProductCard } from './components/ProductCard';
 import { CategoryFilters } from './components/CategoryFilters';
+import { BrandFilters } from './components/BrandFilters';
 import { CartModal } from './components/CartModal';
+import { AdminModal } from './components/AdminModal';
+import { CustomerAuthModal } from './components/CustomerAuthModal';
+import { CustomerProfileModal } from './components/CustomerProfileModal';
+import { WishlistModal } from './components/WishlistModal';
+import { Image as ExpoImage } from 'expo-image';
+import {
+  loadCustomerSession,
+  clearCustomerSession,
+  syncCustomerStatus,
+  CustomerProfile,
+} from './services/customerAuth';
+import { loadWishlist, saveWishlist } from './services/wishlist';
 import {
   fetchProducts,
   fetchCategories,
+  fetchBanners,
   fallbackProducts,
   fallbackCategories,
+  fallbackBanner,
+  CustomerBanner,
 } from './services/supabase';
 
 const MainScreen: React.FC = () => {
   const { theme, brandName, tagline } = useTenantTheme();
 
-  // Instant catalog loading: initialized directly with 38 catalog products (0ms wait)
+  // Instant catalog loading: initialized directly with catalog products
   const [products, setProducts] = useState<Product[]>(fallbackProducts);
   const [categories, setCategories] = useState<Category[]>(fallbackCategories);
+  const [banners, setBanners] = useState<CustomerBanner[]>([fallbackBanner]);
+  const [currentView, setCurrentView] = useState<'categories' | 'products'>('categories');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedBrand, setSelectedBrand] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Customer Login & Profile State (Persistent session)
+  const [customer, setCustomer] = useState<CustomerProfile | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [isCustomerProfileOpen, setIsCustomerProfileOpen] = useState<boolean>(false);
+
+  // Wishlist State (Persistent)
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [isWishlistOpen, setIsWishlistOpen] = useState<boolean>(false);
 
   // Global Billing Mode: With Bill (Tax-inclusive) vs Without Bill (Estimate / No Tax)
   const [globalBillingMode, setGlobalBillingMode] = useState<BillingMode>('with_bill');
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  // Background sync from Supabase if connected
+  // Load saved customer session & wishlist on launch
+  useEffect(() => {
+    loadCustomerSession().then((c) => {
+      if (c) {
+        setCustomer(c);
+        // Silently sync server approval status in background
+        if (c.phone) {
+          syncCustomerStatus(c.phone).then((updated) => {
+            if (updated) setCustomer(updated);
+          });
+        }
+      }
+    });
+
+    loadWishlist().then((ids) => {
+      if (Array.isArray(ids)) setWishlistIds(ids);
+    });
+  }, []);
+
+  // Background sync from API
   const syncData = useCallback(async () => {
     try {
-      const [cats, prods] = await Promise.all([fetchCategories(), fetchProducts()]);
-      if (cats && cats.length > 0) setCategories(cats);
-      if (prods && prods.length > 0) setProducts(prods);
+      const [cats, prods, bans] = await Promise.all([
+        fetchCategories(),
+        fetchProducts(),
+        fetchBanners(),
+      ]);
+      if (Array.isArray(cats)) setCategories(cats);
+      if (Array.isArray(prods)) setProducts(prods);
+      if (Array.isArray(bans) && bans.length > 0) setBanners(bans);
     } catch {
       // Keep fallbacks on network error
     } finally {
@@ -61,19 +114,97 @@ const MainScreen: React.FC = () => {
     syncData();
   };
 
-  // Filter products by category and search term
+  // 1st Category -> 2nd Brand Hierarchy: Available brands for selected category
+  const availableBrands = useMemo(() => {
+    const pool =
+      selectedCategory === 'All'
+        ? products
+        : products.filter((p) => p.categoryName === selectedCategory);
+
+    const brandSet = new Set<string>();
+    pool.forEach((p) => {
+      if (p.brand && p.brand.trim()) {
+        brandSet.add(p.brand.trim());
+      }
+    });
+
+    return ['All', ...Array.from(brandSet)];
+  }, [products, selectedCategory]);
+
+  // Reset selectedBrand if it's no longer present in available brands
+  useEffect(() => {
+    if (selectedBrand !== 'All' && !availableBrands.includes(selectedBrand)) {
+      setSelectedBrand('All');
+    }
+  }, [availableBrands, selectedBrand]);
+
+  // Active Banner & View Mode
+  const activeBanner = banners.find((b) => b.isActive) || banners[0];
+  const activeCategoryObj = categories.find((c) => c.name === selectedCategory);
+  const isViewingProducts = currentView === 'products' || searchQuery.trim().length > 0;
+
+  // Filter products by 1st Category, 2nd Brand, and Search Query
   const filteredProducts = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return products.filter((p) => {
       const matchesCategory = selectedCategory === 'All' || p.categoryName === selectedCategory;
+      const matchesBrand = selectedBrand === 'All' || p.brand === selectedBrand;
       const matchesQuery =
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.code.toLowerCase().includes(q) ||
-        (p.categoryName && p.categoryName.toLowerCase().includes(q));
-      return matchesCategory && matchesQuery;
+        (p.categoryName && p.categoryName.toLowerCase().includes(q)) ||
+        (p.brand && p.brand.toLowerCase().includes(q)) ||
+        (p.colour && p.colour.toLowerCase().includes(q));
+      return matchesCategory && matchesBrand && matchesQuery;
     });
-  }, [products, selectedCategory, searchQuery]);
+  }, [products, selectedCategory, selectedBrand, searchQuery]);
+
+  // Wishlist toggle & items list
+  const handleToggleWishlist = useCallback((product: Product) => {
+    setWishlistIds((prev) => {
+      const isAlreadyWishlisted = prev.includes(product.id) || prev.includes(product.code);
+      const updated = isAlreadyWishlisted
+        ? prev.filter((id) => id !== product.id && id !== product.code)
+        : [...prev, product.code];
+      saveWishlist(updated);
+      return updated;
+    });
+  }, []);
+
+  const wishlistProducts = useMemo(() => {
+    return products.filter(
+      (p) => wishlistIds.includes(p.id) || wishlistIds.includes(p.code)
+    );
+  }, [products, wishlistIds]);
+
+  // Automatically prune orphaned wishlist IDs (e.g. when products are deleted by admin)
+  useEffect(() => {
+    if (wishlistIds.length === 0) return;
+    const validIds = wishlistIds.filter((id) =>
+      products.some((p) => p.id === id || p.code === id)
+    );
+    if (validIds.length !== wishlistIds.length) {
+      setWishlistIds(validIds);
+      saveWishlist(validIds);
+    }
+  }, [products, wishlistIds]);
+
+  // Also prune orphaned items from Cart if products were deleted from catalog
+  useEffect(() => {
+    if (cart.length === 0) return;
+    const validCart = cart.filter((item) =>
+      products.some((p) => p.id === item.product.id || p.code === item.product.code)
+    );
+    if (validCart.length !== cart.length) {
+      setCart(validCart);
+    }
+  }, [products, cart]);
+
+  const handleClearWishlist = useCallback(() => {
+    setWishlistIds([]);
+    saveWishlist([]);
+  }, []);
 
   // Cart operations
   const handleAddToCart = useCallback(
@@ -114,6 +245,12 @@ const MainScreen: React.FC = () => {
     []
   );
 
+  const handleAddAllWishlistToCart = () => {
+    wishlistProducts.forEach((p) => {
+      handleAddToCart(p, p.discountPct || 0, globalBillingMode);
+    });
+  };
+
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -132,25 +269,106 @@ const MainScreen: React.FC = () => {
             <Text style={[styles.brandTitle, { color: theme.textColor }]}>{brandName}</Text>
             <Text style={[styles.brandTagline, { color: theme.mutedColor }]}>{tagline}</Text>
           </View>
+
+          {/* Customer Wholesale Login / Account Button */}
+          <TouchableOpacity
+            style={[styles.customerHeaderBtn, customer ? styles.customerHeaderBtnActive : {}]}
+            onPress={() => {
+              if (customer) {
+                setIsCustomerProfileOpen(true);
+              } else {
+                setIsAuthModalOpen(true);
+              }
+            }}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.customerHeaderBtnText,
+                customer ? { color: '#047857' } : { color: '#334155' },
+              ]}
+              numberOfLines={1}
+            >
+              {customer ? `👤 ${customer.name.split(' ')[0]}` : '👤 Login'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Admin Button */}
+          <TouchableOpacity
+            style={styles.adminHeaderBtn}
+            onPress={() => setIsAdminOpen(true)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.adminHeaderBtnText}>🔒 Admin</Text>
+          </TouchableOpacity>
+
+          {/* Wishlist Button */}
+          <TouchableOpacity
+            style={[
+              styles.wishlistHeaderBtn,
+              wishlistProducts.length > 0 ? styles.wishlistHeaderBtnActive : {},
+            ]}
+            onPress={() => setIsWishlistOpen(true)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.wishlistHeaderBtnText}>
+              ❤️ {wishlistProducts.length > 0 ? `(${wishlistProducts.length})` : ''}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Cart Button */}
           <TouchableOpacity
             style={[styles.cartBadgeBtn, { backgroundColor: theme.primaryColor }]}
             onPress={() => setIsCartOpen(true)}
             activeOpacity={0.8}
           >
-            <Text style={styles.cartBadgeBtnText}>🛒 Cart ({totalCartCount})</Text>
+            <Text style={styles.cartBadgeBtnText}>🛒 ({totalCartCount})</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Live Search */}
+        {/* Live Search Bar */}
         <View style={styles.searchContainer}>
-          <TextInput
-            style={[styles.searchInput, { borderColor: theme.borderColor }]}
-            placeholder="Search 38 items by name or code..."
-            placeholderTextColor="#94a3b8"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            clearButtonMode="while-editing"
-          />
+          <View style={styles.searchInputWrapper}>
+            <Text style={styles.searchIconText}>🔍</Text>
+            <TextInput
+              style={[styles.searchInput, { borderColor: theme.borderColor }]}
+              placeholder={`Search all ${products.length} products by name, code, brand...`}
+              placeholderTextColor="#94a3b8"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              clearButtonMode="while-editing"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                style={styles.clearSearchBtn}
+                onPress={() => setSearchQuery('')}
+              >
+                <Text style={styles.clearSearchBtnText}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Live Search / Filter Results Status Indicator */}
+          <View style={styles.searchCountBar}>
+            <Text style={styles.searchCountText}>
+              {searchQuery.trim().length > 0
+                ? `Found ${filteredProducts.length} matching products for "${searchQuery}"`
+                : selectedCategory !== 'All' || selectedBrand !== 'All'
+                ? `Showing ${filteredProducts.length} of ${products.length} products in ${selectedCategory}${selectedBrand !== 'All' ? ` (${selectedBrand})` : ''}`
+                : `Showing all ${filteredProducts.length} catalog products`}
+            </Text>
+            {(searchQuery.length > 0 || selectedCategory !== 'All' || selectedBrand !== 'All') && (
+              <TouchableOpacity
+                onPress={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('All');
+                  setSelectedBrand('All');
+                }}
+              >
+                <Text style={styles.resetFiltersText}>Reset Filters</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </View>
 
@@ -160,6 +378,88 @@ const MainScreen: React.FC = () => {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} colors={[theme.primaryColor]} />
         }
       >
+        {/* Promotional Announcement Banner (Controlled by Admin Panel) */}
+        {activeBanner && activeBanner.isActive && (
+          <View style={styles.bannerContainer}>
+            {activeBanner.imageUrl ? (
+              <View style={styles.bannerImageCard}>
+                <ExpoImage
+                  source={{ uri: activeBanner.imageUrl }}
+                  style={styles.bannerImage}
+                  contentFit="cover"
+                />
+                <View style={styles.bannerOverlay}>
+                  {activeBanner.badge ? (
+                    <View style={styles.bannerBadgePill}>
+                      <Text style={styles.bannerBadgeText}>{activeBanner.badge}</Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.bannerTitleText}>{activeBanner.title}</Text>
+                  {activeBanner.subtitle ? (
+                    <Text style={styles.bannerSubText}>{activeBanner.subtitle}</Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.bannerCard,
+                  { backgroundColor: activeBanner.backgroundColor || theme.primaryColor },
+                ]}
+              >
+                {activeBanner.badge ? (
+                  <View style={styles.bannerBadgePill}>
+                    <Text style={styles.bannerBadgeText}>{activeBanner.badge}</Text>
+                  </View>
+                ) : null}
+                <Text style={[styles.bannerTitleText, { color: activeBanner.textColor || '#ffffff' }]}>
+                  {activeBanner.title}
+                </Text>
+                {activeBanner.subtitle ? (
+                  <Text style={[styles.bannerSubText, { color: activeBanner.textColor || '#ffffff' }]}>
+                    {activeBanner.subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Wholesale Customer Login / Account Banner */}
+        {!customer ? (
+          <TouchableOpacity
+            style={styles.wholesaleNoticeBanner}
+            onPress={() => setIsAuthModalOpen(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.wholesaleNoticeEmoji}>🔐</Text>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.wholesaleNoticeTitle}>Wholesale Customer Access</Text>
+              <Text style={styles.wholesaleNoticeSub}>
+                Tap here to Register with GST or Log In. Orders require verified account.
+              </Text>
+            </View>
+            <Text style={styles.wholesaleNoticeArrow}>→</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.customerWelcomeBar}
+            onPress={() => setIsCustomerProfileOpen(true)}
+            activeOpacity={0.85}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.customerWelcomeText}>
+                👋 Welcome, <Text style={{ fontWeight: 'bold' }}>{customer.name}</Text>
+                {customer.status === 'approved' ? ' (Approved ✓)' : ' (Pending Approval ⏳)'}
+              </Text>
+              <Text style={styles.customerWelcomeSub}>
+                Tap here to view your account details & order history
+              </Text>
+            </View>
+            <Text style={styles.customerWelcomeArrow}>📦 History →</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Prominent Billing Mode Selector */}
         <View style={styles.billingSection}>
           <Text style={styles.billingSectionTitle}>SELECT BILLING TYPE</Text>
@@ -242,61 +542,210 @@ const MainScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Categories Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.textColor }]}>Categories</Text>
-        </View>
+        {!isViewingProducts ? (
+          /* SCREEN 1: CATEGORIES ONLY */
+          <View style={styles.categoriesMainSection}>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={[styles.sectionTitle, { color: theme.textColor }]}>
+                  Browse by Category
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  Select a category to view products & brands
+                </Text>
+              </View>
+              <View style={styles.countBadgePill}>
+                <Text style={styles.countBadgePillText}>{categories.length} Categories</Text>
+              </View>
+            </View>
 
-        <CategoryFilters
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-        />
+            <View style={styles.categoryGrid}>
+              {categories.map((cat) => {
+                const count = products.filter((p) => p.categoryName === cat.name).length;
+                const catImg =
+                  cat.imageUrl ||
+                  products.find((p) => p.categoryName === cat.name && p.images && p.images.length > 0)?.images?.[0];
 
-        {/* Products Grid Header */}
-        <View style={styles.productsHeaderRow}>
-          <View>
-            <Text style={[styles.sectionTitle, { color: theme.textColor }]}>Product Catalog</Text>
-            <Text style={styles.showingModeBadge}>
-              Pricing: {globalBillingMode === 'with_bill' ? '🧾 With Bill (18% GST Included)' : '📄 Without Bill (No Tax)'}
-            </Text>
-          </View>
-          <Text style={[styles.itemCountText, { color: theme.mutedColor }]}>
-            {filteredProducts.length} items
-          </Text>
-        </View>
+                return (
+                  <View key={cat.id || cat.name} style={styles.categoryCard}>
+                    <TouchableOpacity
+                      style={styles.categoryCardInner}
+                      onPress={() => {
+                        setSelectedCategory(cat.name);
+                        setSelectedBrand('All');
+                        setCurrentView('products');
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.categoryCardImageBox}>
+                        {catImg ? (
+                          <ExpoImage
+                            source={{ uri: catImg }}
+                            style={styles.categoryCardImage}
+                            contentFit="cover"
+                          />
+                        ) : (
+                          <View style={styles.categoryCardFallbackBox}>
+                            <Text style={styles.categoryCardIcon}>{cat.icon || '▤'}</Text>
+                          </View>
+                        )}
+                        <View style={styles.categoryBadgePill}>
+                          <Text style={styles.categoryBadgeText}>{count} items</Text>
+                        </View>
+                      </View>
 
-        {/* Product Cards Grid */}
-        {filteredProducts.length === 0 ? (
-          <View style={styles.emptyProducts}>
-            <Text style={styles.emptyProductsText}>No products match your search or filter.</Text>
+                      <View style={styles.categoryCardContent}>
+                        <Text style={[styles.categoryCardTitle, { color: theme.textColor }]} numberOfLines={2}>
+                          {cat.name}
+                        </Text>
+                        <View style={styles.categoryCardFooter}>
+                          <Text style={styles.categoryCardCount}>{count} Product{count === 1 ? '' : 's'}</Text>
+                          <Text style={[styles.categoryCardArrow, { color: theme.primaryColor }]}>Explore →</Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
           </View>
         ) : (
-          <View style={styles.gridContainer}>
-            {filteredProducts.map((p, index) => (
-              <View key={`${p.id}-${p.code}-${index}`} style={styles.gridItem}>
-                <ProductCard
-                  product={p}
-                  billingMode={globalBillingMode}
-                  onAddToCart={handleAddToCart}
+          /* SCREEN 2: PRODUCT SELECTION UNDER BRAND */
+          <View style={styles.productsMainSection}>
+            {/* Top Navigation: Back to Categories & Active Category Title */}
+            <View style={styles.categoryNavHeader}>
+              <TouchableOpacity
+                style={styles.backToCategoriesBtn}
+                onPress={() => {
+                  setCurrentView('categories');
+                  setSelectedCategory('All');
+                  setSelectedBrand('All');
+                  setSearchQuery('');
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.backToCategoriesBtnText}>← All Categories</Text>
+              </TouchableOpacity>
+              <View style={styles.categoryNavTitleRow}>
+                {activeCategoryObj?.imageUrl ? (
+                  <ExpoImage
+                    source={{ uri: activeCategoryObj.imageUrl }}
+                    style={styles.categoryNavThumb}
+                    contentFit="cover"
+                  />
+                ) : null}
+                <Text style={styles.categoryNavTitle} numberOfLines={1}>
+                  {searchQuery.trim().length > 0 ? `Search: "${searchQuery}"` : selectedCategory}
+                </Text>
+              </View>
+            </View>
+
+            {/* 2nd Level: BRAND SELECTOR */}
+            {availableBrands.length > 2 && (
+              <View style={{ marginBottom: 10 }}>
+                <Text style={styles.brandSectionHeading}>SELECT BRAND:</Text>
+                <BrandFilters
+                  brands={availableBrands}
+                  selectedBrand={selectedBrand}
+                  onSelectBrand={setSelectedBrand}
                 />
               </View>
-            ))}
+            )}
+
+            {/* Products Header Row */}
+            <View style={styles.productsHeaderRow}>
+              <View>
+                <Text style={[styles.sectionTitle, { color: theme.textColor }]}>
+                  {selectedCategory !== 'All' ? `${selectedCategory} Products` : 'All Products'}
+                </Text>
+                <Text style={styles.showingModeBadge}>
+                  Pricing: {globalBillingMode === 'with_bill' ? '🧾 With Bill (18% GST Included)' : '📄 Without Bill (No Tax)'}
+                </Text>
+              </View>
+              <View style={styles.countBadgePill}>
+                <Text style={styles.countBadgePillText}>
+                  {filteredProducts.length} item{filteredProducts.length === 1 ? '' : 's'}
+                </Text>
+              </View>
+            </View>
+
+            {/* Product Cards Grid */}
+            {filteredProducts.length === 0 ? (
+              <View style={styles.emptyProducts}>
+                <Text style={styles.emptyProductsIcon}>🔍</Text>
+                <Text style={styles.emptyProductsText}>No products match your search or brand filter.</Text>
+                <TouchableOpacity
+                  style={styles.emptyResetBtn}
+                  onPress={() => {
+                    setSearchQuery('');
+                    setSelectedBrand('All');
+                  }}
+                >
+                  <Text style={styles.emptyResetBtnText}>Show All in Category</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.gridContainer}>
+                {filteredProducts.map((p, index) => (
+                  <View key={`${p.id}-${p.code}-${index}`} style={styles.gridItem}>
+                    <ProductCard
+                      product={p}
+                      billingMode={globalBillingMode}
+                      onAddToCart={handleAddToCart}
+                      isWishlisted={wishlistIds.includes(p.id) || wishlistIds.includes(p.code)}
+                      onToggleWishlist={handleToggleWishlist}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
 
         {/* Wholesale Billing Note */}
         <View style={[styles.noteBox, { borderColor: theme.borderColor }]}>
-          <Text style={styles.noteTitle}>Wholesale Pricing Note:</Text>
+          <Text style={styles.noteTitle}>Wholesale Ordering Note:</Text>
           <Text style={styles.noteText}>
-            • <Text style={{ fontWeight: '700' }}>With GST Bill:</Text> Discounted amount is tax-inclusive. For example: List ₹100 − 62% disc = ₹38.00 (Base ₹32.20 + 18% GST ₹5.80 = ₹38.00).{'\n'}
-            • <Text style={{ fontWeight: '700' }}>Without Bill:</Text> ₹38.00 net rate with no tax added.{'\n'}
-            • Tap "SHARE PDF BILL" in cart to share directly to your customer or supplier on WhatsApp!
+            • <Text style={{ fontWeight: '700' }}>Wholesale Gate:</Text> Orders are available exclusively for registered & admin-approved accounts.{'\n'}
+            • <Text style={{ fontWeight: '700' }}>Hierarchy:</Text> 1st Category → 2nd Brand → 3rd Product.{'\n'}
+            • <Text style={{ fontWeight: '700' }}>With GST Bill:</Text> Tax-inclusive pricing (Base + 18% GST).{'\n'}
+            • <Text style={{ fontWeight: '700' }}>Without Bill:</Text> Commercial estimate with 0% tax.{'\n'}
+            • <Text style={{ fontWeight: '700' }}>Wishlist:</Text> Tap the ❤️ heart icon to save products anytime!
           </Text>
         </View>
       </ScrollView>
 
-      {/* Cart Modal */}
+      {/* Customer Login & Registration Modal */}
+      <CustomerAuthModal
+        visible={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onLoginSuccess={(c) => {
+          setCustomer(c);
+          setIsAuthModalOpen(false);
+        }}
+      />
+
+      {/* Customer Wholesale Profile & Order History Modal */}
+      <CustomerProfileModal
+        visible={isCustomerProfileOpen}
+        onClose={() => setIsCustomerProfileOpen(false)}
+        customer={customer}
+        onLogout={() => setCustomer(null)}
+      />
+
+      {/* Wishlist Modal */}
+      <WishlistModal
+        visible={isWishlistOpen}
+        onClose={() => setIsWishlistOpen(false)}
+        wishlistProducts={wishlistProducts}
+        billingMode={globalBillingMode}
+        onRemoveFromWishlist={handleToggleWishlist}
+        onClearWishlist={handleClearWishlist}
+        onAddToCart={handleAddToCart}
+        onAddAllToCart={handleAddAllWishlistToCart}
+      />
+
+      {/* Cart Modal with Wholesale Gate */}
       <CartModal
         visible={isCartOpen}
         onClose={() => setIsCartOpen(false)}
@@ -305,6 +754,16 @@ const MainScreen: React.FC = () => {
         onUpdateBillingMode={setGlobalBillingMode}
         onUpdateQuantity={handleUpdateQuantity}
         onClearCart={() => setCart([])}
+        loggedCustomer={customer}
+        onRequestLogin={() => setIsAuthModalOpen(true)}
+      />
+
+      {/* Mobile Admin Portal Modal */}
+      <AdminModal
+        visible={isAdminOpen}
+        onClose={() => setIsAdminOpen(false)}
+        products={products}
+        onRefreshProducts={handleRefresh}
       />
     </SafeAreaView>
   );
@@ -349,7 +808,7 @@ const styles = StyleSheet.create({
   brandLogoText: {
     fontSize: 10,
     fontWeight: '900',
-    textAlign: 'center',
+    letterSpacing: 0.5,
   },
   brandInfo: {
     flex: 1,
@@ -359,72 +818,222 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   brandTagline: {
-    fontSize: 11.5,
-    marginTop: 2,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  customerHeaderBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginRight: 6,
+    maxWidth: 90,
+  },
+  customerHeaderBtnActive: {
+    backgroundColor: '#ecfdf5',
+    borderColor: '#a7f3d0',
+  },
+  customerHeaderBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  adminHeaderBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginRight: 6,
+  },
+  adminHeaderBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  wishlistHeaderBtn: {
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginRight: 6,
+  },
+  wishlistHeaderBtnActive: {
+    backgroundColor: '#fff1f2',
+    borderColor: '#fecdd3',
+  },
+  wishlistHeaderBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#b91c1c',
   },
   cartBadgeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
   },
   cartBadgeBtnText: {
     color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 12.5,
+    fontSize: 11,
+    fontWeight: '800',
   },
   searchContainer: {
     paddingHorizontal: 16,
     paddingBottom: 10,
   },
+  searchInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  searchIconText: {
+    position: 'absolute',
+    left: 10,
+    zIndex: 1,
+    fontSize: 13,
+  },
   searchInput: {
-    height: 40,
+    flex: 1,
+    height: 38,
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 13.5,
-    backgroundColor: '#ffffff',
+    paddingLeft: 34,
+    paddingRight: 32,
+    fontSize: 12.5,
+    backgroundColor: '#f8fafc',
+    color: '#0f172a',
+  },
+  clearSearchBtn: {
+    position: 'absolute',
+    right: 8,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#e2e8f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  clearSearchBtnText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#475569',
+  },
+  searchCountBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 5,
+    paddingHorizontal: 2,
+  },
+  searchCountText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  resetFiltersText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#c91f31',
   },
   scrollView: {
     flex: 1,
   },
+  wholesaleNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff7ed',
+    borderWidth: 1,
+    borderColor: '#ffedd5',
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+  },
+  wholesaleNoticeEmoji: {
+    fontSize: 22,
+  },
+  wholesaleNoticeTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#c2410c',
+  },
+  wholesaleNoticeSub: {
+    fontSize: 11,
+    color: '#9a3412',
+    marginTop: 2,
+  },
+  wholesaleNoticeArrow: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#c2410c',
+    marginLeft: 6,
+  },
+  customerWelcomeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+  },
+  customerWelcomeText: {
+    fontSize: 12.5,
+    color: '#065f46',
+  },
+  customerWelcomeSub: {
+    fontSize: 10.5,
+    color: '#047857',
+    marginTop: 2,
+  },
+  customerWelcomeArrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#047857',
+    backgroundColor: '#d1fae5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
   billingSection: {
     marginHorizontal: 16,
     marginTop: 12,
-    marginBottom: 4,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    marginBottom: 6,
   },
   billingSectionTitle: {
     fontSize: 11,
     fontWeight: '800',
     color: '#64748b',
-    letterSpacing: 0.8,
+    letterSpacing: 0.5,
     marginBottom: 8,
-    textTransform: 'uppercase',
   },
   billingToggleBar: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
-    borderRadius: 9,
-    padding: 3,
-    gap: 4,
+    gap: 10,
   },
   billingTab: {
     flex: 1,
-    paddingVertical: 8,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     alignItems: 'center',
-    borderRadius: 7,
   },
-  billingTabActiveWithBill: {},
-  billingTabActiveWithoutBill: {},
+  billingTabActiveWithBill: {
+    borderColor: '#c91f31',
+  },
+  billingTabActiveWithoutBill: {
+    borderColor: '#0f766e',
+  },
   billingTabText: {
     fontSize: 13,
     fontWeight: '700',
@@ -432,95 +1041,341 @@ const styles = StyleSheet.create({
   },
   billingTabTextActive: {
     color: '#ffffff',
-    fontWeight: '900',
+    fontWeight: '800',
   },
   billingTabSubtext: {
     fontSize: 10,
-    fontWeight: '600',
-    marginTop: 1,
+    marginTop: 2,
   },
   billingTabSubtextActive: {
-    color: 'rgba(255,255,255,0.9)',
+    color: 'rgba(255, 255, 255, 0.9)',
   },
   billingStatusCard: {
     marginTop: 8,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    paddingHorizontal: 10,
     borderRadius: 6,
-    borderWidth: 1,
   },
   statusCardWithBill: {
-    backgroundColor: '#fff5f5',
-    borderColor: '#fecaca',
+    backgroundColor: '#fee2e2',
   },
   statusCardWithoutBill: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
+    backgroundColor: '#ccfbf1',
   },
   billingStatusText: {
     fontSize: 11,
-    fontWeight: '700',
-    lineHeight: 15,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   sectionHeader: {
     paddingHorizontal: 16,
-    marginTop: 12,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
   },
   productsHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     paddingHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    paddingTop: 12,
+    paddingBottom: 8,
   },
   showingModeBadge: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#64748b',
-    fontWeight: '600',
-    marginTop: 2,
+    marginTop: 1,
   },
-  itemCountText: {
-    fontSize: 12,
+  countBadgePill: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 10,
-    justifyContent: 'space-between',
-  },
-  gridItem: {
-    width: '48.5%',
+  countBadgePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
   },
   emptyProducts: {
-    padding: 32,
+    padding: 36,
     alignItems: 'center',
+    marginHorizontal: 16,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginTop: 10,
+  },
+  emptyProductsIcon: {
+    fontSize: 36,
+    marginBottom: 8,
   },
   emptyProductsText: {
+    fontSize: 13,
     color: '#64748b',
-    fontSize: 14,
+    textAlign: 'center',
+  },
+  emptyResetBtn: {
+    marginTop: 12,
+    backgroundColor: '#c91f31',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 6,
+  },
+  emptyResetBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  gridContainer: {
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  gridItem: {
+    width: '50%',
+    paddingHorizontal: 4,
   },
   noteBox: {
     margin: 16,
+    padding: 14,
     backgroundColor: '#ffffff',
-    borderWidth: 1,
     borderRadius: 10,
-    padding: 12,
-    marginBottom: 32,
+    borderWidth: 1,
   },
   noteTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
-    marginBottom: 4,
+    marginBottom: 6,
+    color: '#1e293b',
   },
   noteText: {
-    fontSize: 11.5,
-    color: '#64748b',
+    fontSize: 11,
     lineHeight: 18,
+    color: '#475569',
+  },
+  // Promotional Announcement Banner Styles
+  bannerContainer: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  bannerImageCard: {
+    height: 140,
+    borderRadius: 14,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#0f172a',
+  },
+  bannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  bannerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    padding: 16,
+    justifyContent: 'flex-end',
+  },
+  bannerCard: {
+    borderRadius: 14,
+    padding: 16,
+    shadowColor: '#c91f31',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  bannerBadgePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  bannerBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  bannerTitleText: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#ffffff',
+    lineHeight: 22,
+    marginBottom: 4,
+  },
+  bannerSubText: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.9)',
+    lineHeight: 16,
+    fontWeight: '500',
+  },
+  // Categories Main Section Styles
+  categoriesMainSection: {
+    marginTop: 6,
+    marginBottom: 20,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  categoryGrid: {
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  categoryCard: {
+    width: '50%',
+    padding: 4,
+  },
+  categoryCardInner: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  categoryCardImageBox: {
+    width: '100%',
+    height: 110,
+    backgroundColor: '#f8fafc',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryCardImage: {
+    width: '100%',
+    height: '100%',
+  },
+  categoryCardFallbackBox: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#fff0f1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryBadgePill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  categoryBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  categoryCardContent: {
+    padding: 12,
+  },
+  categoryCardIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#fff0f1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#fecdd3',
+  },
+  categoryCardIcon: {
+    fontSize: 28,
+    color: '#c91f31',
+  },
+  categoryCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    lineHeight: 18,
+    marginBottom: 6,
+    minHeight: 36,
+  },
+  categoryCardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingTop: 8,
+    marginTop: 2,
+  },
+  categoryCardCount: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  categoryCardArrow: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  categoryNavTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 8,
+  },
+  categoryNavThumb: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+  },
+  // Products Main Section Navigation
+  productsMainSection: {
+    marginTop: 6,
+  },
+  categoryNavHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    gap: 12,
+  },
+  backToCategoriesBtn: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  backToCategoriesBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  categoryNavTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  brandSectionHeading: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748b',
+    paddingHorizontal: 16,
+    marginBottom: 4,
+    letterSpacing: 0.5,
   },
 });

@@ -29,7 +29,7 @@ export function getApiBaseUrl(): string {
     return `${window.location.protocol}//${window.location.hostname}:3000`;
   }
   const hostUri = Constants.expoConfig?.hostUri || '';
-  const hostIp = hostUri ? hostUri.split(':')[0] : '192.168.1.7';
+  const hostIp = hostUri ? hostUri.split(':')[0] : '192.168.1.48';
   return `http://${hostIp}:3000`;
 }
 
@@ -54,6 +54,7 @@ export const fallbackCategories: Category[] = HAVERY_GOLD_CATEGORIES.map((c) => 
   name: c.name,
   slug: c.slug,
   icon: c.icon,
+  imageUrl: c.imageUrl,
   sortOrder: c.sortOrder,
   isActive: true,
 }));
@@ -65,10 +66,14 @@ export const fallbackProducts: Product[] = INITIAL_SEED_PRODUCTS.map((p, i) => {
     code: p.code,
     categoryId: cat?.id || 'cat-1',
     categoryName: p.categoryName,
+    brand: p.brand || 'Havery Gold',
+    colour: p.colour || (p.categoryName === 'Metal Box' ? 'Silver GI' : 'White / Gold'),
+    packing: p.packing || (p.categoryName === 'Metal Box' ? '10 Pcs/Box' : '1 Pc'),
     name: p.name,
     description: p.description,
     listPrice: p.listPrice,
     discountPct: p.discountPct,
+    withoutBillDiscountPct: p.withoutBillDiscountPct,
     gstRate: p.gstRate,
     icon: p.icon,
     images: [],
@@ -91,12 +96,15 @@ export async function fetchCategories(): Promise<Category[]> {
     const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data.map((d: any, idx: number) => ({
           id: `cat-${d.slug || idx}`,
           name: d.name,
           slug: d.slug || d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
           icon: d.icon || '▤',
+          imageUrl: d.imageUrl && typeof d.imageUrl === 'string' && d.imageUrl.startsWith('/')
+            ? `${getApiBaseUrl()}${d.imageUrl}`
+            : d.imageUrl || '',
           sortOrder: d.sortOrder || idx,
           isActive: true,
         }));
@@ -122,19 +130,33 @@ export async function fetchProducts(): Promise<Product[]> {
     const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data.map((d: any, idx: number) => ({
           id: `prod-${d.code.toLowerCase()}`,
           code: d.code,
-          categoryId: `cat-${d.categoryName.toLowerCase().replace(/\s+/g, '-')}`,
+          categoryId: `cat-${(d.categoryName || 'General').toLowerCase().replace(/\s+/g, '-')}`,
           categoryName: d.categoryName || 'General',
+          brand: d.brand || (d.categoryName === 'CONA' ? 'CONA' : d.categoryName === 'HI-FI' ? 'HI-FI' : 'Havery Gold'),
+          colour: d.colour || d.color || '',
+          packing: d.packing || '',
           name: d.name,
           description: d.description || '',
           listPrice: Number(d.listPrice || d.list_price),
           discountPct: Number(d.discountPct || d.discount_pct || 0),
+          withoutBillDiscountPct: d.withoutBillDiscountPct !== undefined ? Number(d.withoutBillDiscountPct) : undefined,
           gstRate: Number(d.gstRate || d.gst_rate || 18),
           icon: d.icon || '▣',
-          images: d.images || [],
+          images: (() => {
+            const raw = Array.isArray(d.images) && d.images.length > 0
+              ? d.images
+              : d.imageUrl ? [d.imageUrl] : [];
+            return raw.map((img: string) => {
+              if (typeof img === 'string' && img.startsWith('/')) {
+                return `${getApiBaseUrl()}${img}`;
+              }
+              return img;
+            });
+          })(),
           stockQty: d.stockQty || 100,
           isActive: true,
           sortOrder: idx,
@@ -216,4 +238,54 @@ export async function submitOrder(order: Partial<Order>): Promise<{ success: boo
   }
 
   return { success: true, id: orderNumber };
+}
+
+export interface CustomerBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  imageUrl?: string;
+  backgroundColor?: string;
+  textColor?: string;
+  isActive: boolean;
+}
+
+export const fallbackBanner: CustomerBanner = {
+  id: 'banner-default',
+  title: 'Havery Gold Modular Range 2026',
+  subtitle: 'Special Wholesale Margin: Flat 62% Off on Modular Switches & Metal Boxes',
+  badge: '⚡ SPECIAL WHOLESALE OFFER',
+  imageUrl: '',
+  backgroundColor: '#c91f31',
+  textColor: '#ffffff',
+  isActive: true,
+};
+
+export async function fetchBanners(): Promise<CustomerBanner[]> {
+  try {
+    const apiPromise = fetch(`${getApiBaseUrl()}/api/banners`);
+    const timeoutPromise = new Promise<Response>((_, reject) =>
+      setTimeout(() => reject(new Error('API timeout')), 2500)
+    );
+    const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((b: any) => ({
+          id: b.id || 'banner-1',
+          title: b.title || 'Havery Gold Modular Range',
+          subtitle: b.subtitle || '',
+          badge: b.badge || '⚡ WHOLESALE DEAL',
+          imageUrl: b.imageUrl && b.imageUrl.startsWith('/') ? `${getApiBaseUrl()}${b.imageUrl}` : b.imageUrl,
+          backgroundColor: b.backgroundColor || '#c91f31',
+          textColor: b.textColor || '#ffffff',
+          isActive: b.isActive !== undefined ? b.isActive : true,
+        }));
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return [fallbackBanner];
 }
