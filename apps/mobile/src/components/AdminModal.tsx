@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -3537,7 +3538,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </Text>
                   <TextInput
                     style={styles.settingsInput}
-                    placeholder="http://192.168.1.48:3000"
+                    placeholder="http://192.168.1.7:3000"
                     placeholderTextColor="#94a3b8"
                     autoCapitalize="none"
                     value={serverUrl}
@@ -3582,6 +3583,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ? StatusBar.currentHeight + 10 : 24) : 20,
   },
   authCard: {
     width: '100%',
@@ -3678,7 +3680,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ? StatusBar.currentHeight + 10 : 24) : 16,
+    paddingBottom: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
   },

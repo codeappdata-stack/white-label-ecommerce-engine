@@ -196,7 +196,7 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[96vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[96dvh] flex flex-col shadow-2xl border border-slate-200 overflow-y-auto sm:overflow-hidden">
         {/* Top Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
           <div>
@@ -383,13 +383,13 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
         </div>
 
         {/* Live PDF Preview Pane */}
-        <div className="flex-1 overflow-hidden bg-slate-100 flex flex-col items-center justify-center p-3">
+        <div className="flex-1 min-h-[350px] sm:min-h-[460px] overflow-hidden bg-slate-100 flex flex-col items-center justify-center p-2 sm:p-3">
           {pdfResult?.dataUri ? (
-            <div className="w-full h-full max-h-[64vh] bg-white shadow-lg border border-slate-300 rounded-xl overflow-hidden flex flex-col">
+            <div className="w-full h-full min-h-[340px] sm:max-h-[64vh] bg-white shadow-lg border border-slate-300 rounded-xl overflow-hidden flex flex-col">
               <iframe
                 title="A4 Centered PDF Preview"
                 src={pdfResult.dataUri}
-                className="w-full h-full border-none"
+                className="w-full h-full min-h-[340px] border-none"
               />
             </div>
           ) : (

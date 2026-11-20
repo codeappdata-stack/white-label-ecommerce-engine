@@ -6,6 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Product, BillingMode, calculateItemPricing, formatCurrency } from '@hg/core';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
@@ -58,7 +59,11 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
             </View>
           </View>
 
-          <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 20 }}>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            keyboardShouldPersistTaps="handled"
+          >
             {wishlistProducts.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyIcon}>🤍</Text>
@@ -364,6 +369,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: 16,
+    paddingBottom: Platform.OS === 'android' ? 24 : 16,
     borderTopWidth: 1,
   },
   addAllBtn: {

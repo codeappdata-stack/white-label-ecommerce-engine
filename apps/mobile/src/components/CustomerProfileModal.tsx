@@ -11,6 +11,7 @@ import {
   Linking,
   RefreshControl,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { CustomerProfile, clearCustomerSession, fetchCustomerOrders } from '../services/customerAuth';
 import { generateAndShareOrderPdf } from '../services/pdf';
@@ -368,7 +369,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 48,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ? StatusBar.currentHeight + 12 : 28) : 50,
     paddingBottom: 14,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
@@ -400,7 +401,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 40,
+    paddingBottom: Platform.OS === 'android' ? 50 : 40,
   },
   profileCard: {
     backgroundColor: '#ffffff',

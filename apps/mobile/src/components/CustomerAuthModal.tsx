@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
 import {
@@ -142,7 +143,10 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
 
         {/* Success Modal when registered */}
         {regSuccessInfo ? (
-          <ScrollView contentContainerStyle={styles.successContainer}>
+          <ScrollView
+            contentContainerStyle={styles.successContainer}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.successIconBox}>
               <Text style={styles.successIcon}>🎉</Text>
             </View>
@@ -190,7 +194,10 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
             </TouchableOpacity>
           </ScrollView>
         ) : (
-          <ScrollView contentContainerStyle={styles.contentContainer}>
+          <ScrollView
+            contentContainerStyle={styles.contentContainer}
+            keyboardShouldPersistTaps="handled"
+          >
             {/* Tabs */}
             <View style={styles.tabsBar}>
               <TouchableOpacity
@@ -393,7 +400,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 50 : 20,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ? StatusBar.currentHeight + 12 : 28) : 50,
     paddingBottom: 16,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,

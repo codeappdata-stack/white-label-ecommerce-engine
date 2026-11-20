@@ -10,6 +10,8 @@ import {
   Linking,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import {
   CartItem,
@@ -397,13 +399,16 @@ export const CartModal: React.FC<CartModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.sheet}>
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
             <View>
-              <Text style={[styles.title, { color: theme.textColor }]}>Your Cart</Text>
-              <Text style={styles.subTitle}>
+              <Text style={[styles.title, { color: theme.textColor }]} maxFontSizeMultiplier={1.2}>Your Cart</Text>
+              <Text style={styles.subTitle} maxFontSizeMultiplier={1.2}>
                 {totals.totalQuantity} items • {formatCurrency(totals.grandTotal, currencySymbol)}
               </Text>
             </View>
@@ -412,7 +417,11 @@ export const CartModal: React.FC<CartModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 24 }}>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
+          >
             {cart.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyIcon}>🛒</Text>
@@ -708,7 +717,7 @@ export const CartModal: React.FC<CartModalProps> = ({
             </View>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -942,6 +951,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: 16,
+    paddingBottom: Platform.OS === 'android' ? 24 : 16,
     borderTopWidth: 1,
   },
   primaryPdfButton: {

@@ -8,6 +8,7 @@ import {
   ScrollView,
   RefreshControl,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Product, Category, CartItem, BillingMode } from '@hg/core';
@@ -251,6 +252,10 @@ const MainScreen: React.FC = () => {
     });
   };
 
+  const { width: windowWidth } = useWindowDimensions();
+  const numGridColumns = windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
+  const gridItemWidth = `${100 / numGridColumns}%` as any;
+
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -261,69 +266,88 @@ const MainScreen: React.FC = () => {
       <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
         <View style={styles.brandRow}>
           <View style={[styles.brandLogoBox, { backgroundColor: '#fff0f1', borderColor: '#f0c3c8' }]}>
-            <Text style={[styles.brandLogoText, { color: theme.primaryColor }]}>
+            <Text style={[styles.brandLogoText, { color: theme.primaryColor }]} maxFontSizeMultiplier={1.1}>
               {brandName.substring(0, 6).toUpperCase()}
             </Text>
           </View>
           <View style={styles.brandInfo}>
-            <Text style={[styles.brandTitle, { color: theme.textColor }]}>{brandName}</Text>
-            <Text style={[styles.brandTagline, { color: theme.mutedColor }]}>{tagline}</Text>
+            <Text style={[styles.brandTitle, { color: theme.textColor }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              {brandName}
+            </Text>
+            <Text style={[styles.brandTagline, { color: theme.mutedColor }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              {tagline}
+            </Text>
           </View>
 
-          {/* Customer Wholesale Login / Account Button */}
-          <TouchableOpacity
-            style={[styles.customerHeaderBtn, customer ? styles.customerHeaderBtnActive : {}]}
-            onPress={() => {
-              if (customer) {
-                setIsCustomerProfileOpen(true);
-              } else {
-                setIsAuthModalOpen(true);
-              }
-            }}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[
-                styles.customerHeaderBtnText,
-                customer ? { color: '#047857' } : { color: '#334155' },
-              ]}
-              numberOfLines={1}
+          {/* Quick Responsive Action Buttons Group */}
+          <View style={styles.headerActionsGroup}>
+            {/* Customer Wholesale Login / Account Button */}
+            <TouchableOpacity
+              style={[styles.customerHeaderBtn, customer ? styles.customerHeaderBtnActive : {}]}
+              onPress={() => {
+                if (customer) {
+                  setIsCustomerProfileOpen(true);
+                } else {
+                  setIsAuthModalOpen(true);
+                }
+              }}
+              activeOpacity={0.8}
             >
-              {customer ? `👤 ${customer.name.split(' ')[0]}` : '👤 Login'}
-            </Text>
-          </TouchableOpacity>
+              <Text
+                style={[
+                  styles.customerHeaderBtnText,
+                  customer ? { color: '#047857' } : { color: '#334155' },
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.1}
+              >
+                {customer ? `👤 ${customer.name.split(' ')[0]}` : '👤 Login'}
+              </Text>
+            </TouchableOpacity>
 
-          {/* Admin Button */}
-          <TouchableOpacity
-            style={styles.adminHeaderBtn}
-            onPress={() => setIsAdminOpen(true)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.adminHeaderBtnText}>🔒 Admin</Text>
-          </TouchableOpacity>
+            {/* Admin Lock Button */}
+            <TouchableOpacity
+              style={styles.adminHeaderBtn}
+              onPress={() => setIsAdminOpen(true)}
+              activeOpacity={0.8}
+              accessibilityLabel="Open Admin Portal"
+            >
+              <Text style={styles.adminHeaderBtnText} maxFontSizeMultiplier={1.1}>🔒</Text>
+            </TouchableOpacity>
 
-          {/* Wishlist Button */}
-          <TouchableOpacity
-            style={[
-              styles.wishlistHeaderBtn,
-              wishlistProducts.length > 0 ? styles.wishlistHeaderBtnActive : {},
-            ]}
-            onPress={() => setIsWishlistOpen(true)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.wishlistHeaderBtnText}>
-              ❤️ {wishlistProducts.length > 0 ? `(${wishlistProducts.length})` : ''}
-            </Text>
-          </TouchableOpacity>
+            {/* Wishlist Button */}
+            <TouchableOpacity
+              style={[
+                styles.iconActionBtn,
+                wishlistProducts.length > 0 ? styles.wishlistHeaderBtnActive : {},
+              ]}
+              onPress={() => setIsWishlistOpen(true)}
+              activeOpacity={0.8}
+              accessibilityLabel="View Wishlist"
+            >
+              <Text style={styles.iconActionEmoji} maxFontSizeMultiplier={1.1}>❤️</Text>
+              {wishlistProducts.length > 0 && (
+                <View style={styles.iconBadgePill}>
+                  <Text style={styles.iconBadgeText} maxFontSizeMultiplier={1.0}>{wishlistProducts.length}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
 
-          {/* Cart Button */}
-          <TouchableOpacity
-            style={[styles.cartBadgeBtn, { backgroundColor: theme.primaryColor }]}
-            onPress={() => setIsCartOpen(true)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.cartBadgeBtnText}>🛒 ({totalCartCount})</Text>
-          </TouchableOpacity>
+            {/* Cart Button */}
+            <TouchableOpacity
+              style={[styles.cartBadgeBtn, { backgroundColor: theme.primaryColor }]}
+              onPress={() => setIsCartOpen(true)}
+              activeOpacity={0.8}
+              accessibilityLabel="View Cart"
+            >
+              <Text style={styles.iconActionEmoji} maxFontSizeMultiplier={1.1}>🛒</Text>
+              {totalCartCount > 0 && (
+                <View style={styles.cartCountBadge}>
+                  <Text style={styles.cartBadgeBtnText} maxFontSizeMultiplier={1.0}>{totalCartCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Live Search Bar */}
@@ -687,7 +711,7 @@ const MainScreen: React.FC = () => {
             ) : (
               <View style={styles.gridContainer}>
                 {filteredProducts.map((p, index) => (
-                  <View key={`${p.id}-${p.code}-${index}`} style={styles.gridItem}>
+                  <View key={`${p.id}-${p.code}-${index}`} style={[styles.gridItem, { width: gridItemWidth }]}>
                     <ProductCard
                       product={p}
                       billingMode={globalBillingMode}
@@ -821,65 +845,103 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 1,
   },
+  headerActionsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   customerHeaderBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
     borderRadius: 8,
     backgroundColor: '#f1f5f9',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginRight: 6,
-    maxWidth: 90,
+    maxWidth: 80,
   },
   customerHeaderBtnActive: {
     backgroundColor: '#ecfdf5',
     borderColor: '#a7f3d0',
   },
   customerHeaderBtnText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
   },
   adminHeaderBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     backgroundColor: '#f1f5f9',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginRight: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   adminHeaderBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
+    fontSize: 13,
   },
-  wishlistHeaderBtn: {
-    paddingHorizontal: 7,
-    paddingVertical: 6,
+  iconActionBtn: {
+    width: 32,
+    height: 32,
     borderRadius: 8,
     backgroundColor: '#f1f5f9',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginRight: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
   },
   wishlistHeaderBtnActive: {
     backgroundColor: '#fff1f2',
     borderColor: '#fecdd3',
   },
-  wishlistHeaderBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#b91c1c',
+  iconActionEmoji: {
+    fontSize: 13,
+  },
+  iconBadgePill: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#ef4444',
+    borderRadius: 7,
+    minWidth: 14,
+    height: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 2,
+  },
+  iconBadgeText: {
+    color: '#ffffff',
+    fontSize: 8.5,
+    fontWeight: '900',
   },
   cartBadgeBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    height: 32,
+    paddingHorizontal: 8,
     borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  cartCountBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#0f172a',
+    borderRadius: 7,
+    minWidth: 15,
+    height: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 2,
+    borderWidth: 1,
+    borderColor: '#ffffff',
   },
   cartBadgeBtnText: {
     color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 9,
+    fontWeight: '900',
   },
   searchContainer: {
     paddingHorizontal: 16,

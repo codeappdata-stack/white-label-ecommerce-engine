@@ -67,17 +67,17 @@ export const ProductCard = memo<ProductCardProps>(({
         {/* Top Badges Row: Product Code & Brand */}
         <View style={styles.badgesRow}>
           <View style={styles.codeBadge}>
-            <Text style={styles.codeBadgeText}>{product.code}</Text>
+            <Text style={styles.codeBadgeText} maxFontSizeMultiplier={1.15}>{product.code}</Text>
           </View>
           {product.brand ? (
             <View style={styles.brandBadge}>
-              <Text style={styles.brandBadgeText} numberOfLines={1}>{product.brand}</Text>
+              <Text style={styles.brandBadgeText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{product.brand}</Text>
             </View>
           ) : null}
         </View>
 
         {/* Product Name */}
-        <Text style={[styles.name, { color: theme.textColor }]} numberOfLines={2}>
+        <Text style={[styles.name, { color: theme.textColor }]} numberOfLines={2} maxFontSizeMultiplier={1.15}>
           {product.name}
         </Text>
 
@@ -85,27 +85,27 @@ export const ProductCard = memo<ProductCardProps>(({
         <View style={styles.attributesRow}>
           {product.colour ? (
             <View style={styles.attrPill}>
-              <Text style={styles.attrPillText} numberOfLines={1}>🎨 {product.colour}</Text>
+              <Text style={styles.attrPillText} numberOfLines={1} maxFontSizeMultiplier={1.15}>🎨 {product.colour}</Text>
             </View>
           ) : null}
           {product.packing ? (
             <View style={styles.attrPill}>
-              <Text style={styles.attrPillText} numberOfLines={1}>📦 {product.packing}</Text>
+              <Text style={styles.attrPillText} numberOfLines={1} maxFontSizeMultiplier={1.15}>📦 {product.packing}</Text>
             </View>
           ) : null}
         </View>
 
         {/* List Price */}
         <View style={styles.listPriceRow}>
-          <Text style={styles.listPriceLabel}>List Price:</Text>
-          <Text style={[styles.listPriceValue, { color: theme.mutedColor }]}>
+          <Text style={styles.listPriceLabel} maxFontSizeMultiplier={1.15}>List Price:</Text>
+          <Text style={[styles.listPriceValue, { color: theme.mutedColor }]} maxFontSizeMultiplier={1.15}>
             {formatCurrency(pricing.listPrice, currencySymbol)}
           </Text>
         </View>
 
         {/* Discount % Input */}
         <View style={styles.discountRow}>
-          <Text style={styles.discountLabel}>Discount %:</Text>
+          <Text style={styles.discountLabel} maxFontSizeMultiplier={1.15}>Discount %:</Text>
           <TextInput
             style={[styles.discountInput, { borderColor: theme.borderColor }]}
             keyboardType="numeric"
@@ -122,16 +122,16 @@ export const ProductCard = memo<ProductCardProps>(({
           <View style={styles.breakdown}>
             <View style={styles.priceRow}>
               <View>
-                <Text style={styles.salesPriceLabel}>Sales Price:</Text>
-                <Text style={[styles.finalPriceText, { color: theme.primaryColor }]}>
+                <Text style={styles.salesPriceLabel} maxFontSizeMultiplier={1.15}>Sales Price:</Text>
+                <Text style={[styles.finalPriceText, { color: theme.primaryColor }]} maxFontSizeMultiplier={1.15}>
                   {formatCurrency(pricing.finalPrice, currencySymbol)}
                 </Text>
               </View>
               <View style={[styles.badge, { backgroundColor: '#fee2e2' }]}>
-                <Text style={[styles.badgeText, { color: theme.primaryColor }]}>Incl. 18% GST</Text>
+                <Text style={[styles.badgeText, { color: theme.primaryColor }]} maxFontSizeMultiplier={1.15}>Incl. 18% GST</Text>
               </View>
             </View>
-            <Text style={styles.taxSplitText}>
+            <Text style={styles.taxSplitText} maxFontSizeMultiplier={1.15}>
               Base: {formatCurrency(pricing.netPrice, currencySymbol)} + GST: {formatCurrency(pricing.gstAmount, currencySymbol)}
             </Text>
           </View>
@@ -139,16 +139,16 @@ export const ProductCard = memo<ProductCardProps>(({
           <View style={[styles.breakdown, styles.breakdownWithoutBill]}>
             <View style={styles.priceRow}>
               <View>
-                <Text style={styles.salesPriceLabel}>Sales Price:</Text>
-                <Text style={[styles.finalPriceText, { color: '#0f766e' }]}>
+                <Text style={styles.salesPriceLabel} maxFontSizeMultiplier={1.15}>Sales Price:</Text>
+                <Text style={[styles.finalPriceText, { color: '#0f766e' }]} maxFontSizeMultiplier={1.15}>
                   {formatCurrency(pricing.finalPrice, currencySymbol)}
                 </Text>
               </View>
               <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
-                <Text style={[styles.badgeText, { color: '#166534' }]}>No Tax</Text>
+                <Text style={[styles.badgeText, { color: '#166534' }]} maxFontSizeMultiplier={1.15}>No Tax</Text>
               </View>
             </View>
-            <Text style={styles.noTaxSubtext}>
+            <Text style={styles.noTaxSubtext} maxFontSizeMultiplier={1.15}>
               Estimate Rate {currentDiscount > 0 ? `(${currentDiscount}% off)` : ''}
             </Text>
           </View>
@@ -162,7 +162,7 @@ export const ProductCard = memo<ProductCardProps>(({
           onPress={() => onAddToCart(product, currentDiscount, billingMode)}
           activeOpacity={0.8}
         >
-          <Text style={styles.addButtonText}>ADD TO CART</Text>
+          <Text style={styles.addButtonText} maxFontSizeMultiplier={1.15}>ADD TO CART</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 13,
     fontWeight: '700',
-    minHeight: 32,
+    minHeight: 28,
     lineHeight: 16,
     marginBottom: 4,
   },

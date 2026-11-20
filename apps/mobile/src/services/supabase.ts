@@ -29,7 +29,7 @@ export function getApiBaseUrl(): string {
     return `${window.location.protocol}//${window.location.hostname}:3000`;
   }
   const hostUri = Constants.expoConfig?.hostUri || '';
-  const hostIp = hostUri ? hostUri.split(':')[0] : '192.168.1.48';
+  const hostIp = hostUri ? hostUri.split(':')[0] : '192.168.1.7';
   return `http://${hostIp}:3000`;
 }
 
