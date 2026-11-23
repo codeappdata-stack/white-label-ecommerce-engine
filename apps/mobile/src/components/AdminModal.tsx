@@ -1089,6 +1089,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       if (cols.length >= 3) {
         let categoryName = 'Metal Box';
         let brand = 'Havery Gold';
+        let series = '';
         let code = '';
         let name = '';
         let colour = '';
@@ -1101,19 +1102,39 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         let description = '';
 
         if (cols.length >= 8) {
-          categoryName = cols[0] || 'Metal Box';
-          brand = cols[1] || 'Havery Gold';
-          code = cols[2] || '';
-          name = cols[3] || '';
-          colour = cols[4] || '';
-          packing = cols[5] || '';
-          listPrice = parseFloat(cols[6] || '0') || 0;
-          discountPct = parseFloat(cols[7] || '0') || 0;
-          if (cols[8]) withoutBillDiscountPct = parseFloat(cols[8]);
-          if (cols[9]) gstRate = parseFloat(cols[9]) || 18;
-          if (cols[10]) photoUrl = cols[10];
-          if (cols[11]) description = cols[11];
+          // Check if format includes Series (13 cols): Category, Brand, Series, Code, Name, Colour, Packing, ListPrice...
+          const hasSeriesCol = cols.length >= 9 && !isNaN(parseFloat(cols[7] || '')) && isNaN(parseFloat(cols[4] || ''));
+          if (hasSeriesCol) {
+            categoryName = cols[0] || 'Metal Box';
+            brand = cols[1] || 'Havery Gold';
+            series = cols[2] || '';
+            code = cols[3] || '';
+            name = cols[4] || '';
+            colour = cols[5] || '';
+            packing = cols[6] || '';
+            listPrice = parseFloat(cols[7] || '0') || 0;
+            discountPct = parseFloat(cols[8] || '0') || 0;
+            if (cols[9]) withoutBillDiscountPct = parseFloat(cols[9]);
+            if (cols[10]) gstRate = parseFloat(cols[10]) || 18;
+            if (cols[11]) photoUrl = cols[11];
+            if (cols[12]) description = cols[12];
+          } else {
+            // Standard 12 cols: Category, Brand, Code, Name, Colour, Packing, ListPrice...
+            categoryName = cols[0] || 'Metal Box';
+            brand = cols[1] || 'Havery Gold';
+            code = cols[2] || '';
+            name = cols[3] || '';
+            colour = cols[4] || '';
+            packing = cols[5] || '';
+            listPrice = parseFloat(cols[6] || '0') || 0;
+            discountPct = parseFloat(cols[7] || '0') || 0;
+            if (cols[8]) withoutBillDiscountPct = parseFloat(cols[8]);
+            if (cols[9]) gstRate = parseFloat(cols[9]) || 18;
+            if (cols[10]) photoUrl = cols[10];
+            if (cols[11]) description = cols[11];
+          }
         } else {
+          // Fallback legacy shorthand: Code, Category, Name, ListPrice, DiscountPct, GstRate
           code = cols[0] || '';
           categoryName = cols[1] || 'Metal Box';
           name = cols[2] || '';
@@ -1127,6 +1148,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             code: code.toUpperCase(),
             categoryName,
             brand,
+            series: series || undefined,
             name,
             colour,
             packing,

@@ -387,6 +387,7 @@ export function bulkSaveProducts(
         const updatedItem: SeedProduct = {
           ...existingItem,
           ...item,
+          series: item.series !== undefined && item.series !== '' ? item.series : existingItem.series,
           images:
             item.images && item.images.length > 0
               ? item.images

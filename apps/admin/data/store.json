@@ -41,7 +41,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H3MB",
@@ -55,7 +56,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H4MB",
@@ -69,7 +71,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H6MB",
@@ -83,7 +86,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H8MB",
@@ -97,7 +101,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H8MBSQ",
@@ -111,7 +116,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H12MB",
@@ -125,7 +131,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H16MB",
@@ -139,7 +146,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H18MB",
@@ -153,7 +161,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H2MB12",
@@ -167,7 +176,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H3MB12",
@@ -181,7 +191,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H4MB12",
@@ -195,7 +206,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H6MB12",
@@ -209,7 +221,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H8MB12",
@@ -223,7 +236,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H12MB12",
@@ -237,7 +251,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H4PG",
@@ -251,7 +266,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H6PG",
@@ -265,7 +281,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H8PG",
@@ -279,7 +296,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H10PG",
@@ -293,7 +311,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H12PG",
@@ -307,7 +326,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H16PG",
@@ -321,7 +341,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H18PG",
@@ -335,7 +356,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H4RG",
@@ -349,7 +371,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H6RG",
@@ -363,7 +386,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H8RG",
@@ -377,7 +401,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H10RG",
@@ -391,7 +416,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H12RG",
@@ -405,7 +431,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H16RG",
@@ -419,7 +446,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H4DLX",
@@ -433,7 +461,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H6DLX",
@@ -447,7 +476,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H8DLX",
@@ -461,7 +491,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H10DLX",
@@ -475,7 +506,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H12DLX",
@@ -489,7 +521,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H16DLX",
@@ -503,7 +536,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "2M",
@@ -517,7 +551,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "3M",
@@ -531,7 +566,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "4M",
@@ -545,7 +581,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "6M",
@@ -559,7 +596,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "8M",
@@ -573,7 +611,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "12M",
@@ -587,7 +626,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "16M",
@@ -601,7 +641,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "18M",
@@ -615,7 +656,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "3061",
@@ -629,7 +671,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3062",
@@ -643,7 +686,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3063",
@@ -657,7 +701,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3065",
@@ -671,7 +716,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3066",
@@ -685,7 +731,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3051",
@@ -699,7 +746,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3053",
@@ -713,7 +761,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "3052",
@@ -727,7 +776,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "30043",
@@ -741,7 +791,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular MCB"
     },
     {
       "code": "30044",
@@ -755,7 +806,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular MCB"
     },
     {
       "code": "81030",
@@ -769,7 +821,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Flatino Series"
     },
     {
       "code": "30016",
@@ -783,7 +836,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Hi-Class Series"
     },
     {
       "code": "30038",
@@ -797,7 +851,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Accessories"
     },
     {
       "code": "30041",
@@ -811,7 +866,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Accessories"
     },
     {
       "code": "30042",
@@ -825,7 +881,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Accessories"
     },
     {
       "code": "30031",
@@ -839,7 +896,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Fan Regulators"
     },
     {
       "code": "30032",
@@ -853,12 +911,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Fan Regulators"
     },
     {
       "code": "81001",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "10 AX. 1 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -867,12 +926,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81002",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "10 AX. 2 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -881,12 +941,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81003",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "10 AX. 1 Way Switch with Indicator",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -895,12 +956,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81004",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "10 AX. Bell Push",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -909,12 +971,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81005",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "10 AX. Bell Push with Indicator",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -923,12 +986,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81020",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "20 A. 1 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -937,12 +1001,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81021",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "20 A. 1 Way Switch with Indicator",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -951,12 +1016,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     },
     {
       "code": "81022",
-      "categoryName": "Metal Box",
-      "brand": "Havery Gold",
+      "categoryName": "SWITCH & ACCESSORIES",
+      "brand": "HAVERY GOLD",
       "name": "20 A. 2 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -965,7 +1031,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Modular Switches"
     }
   ],
   "orders": [

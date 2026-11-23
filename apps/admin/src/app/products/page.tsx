@@ -476,6 +476,15 @@ export default function ProductsManagementPage() {
           'Havery Gold'
         ).toString().trim();
 
+        const series = (
+          row['Series'] ||
+          row['Series Name'] ||
+          row['series'] ||
+          row['series_name'] ||
+          row['SeriesName'] ||
+          ''
+        ).toString().trim();
+
         const colour = (
           row['Colour'] ||
           row['Color'] ||
@@ -520,6 +529,7 @@ export default function ProductsManagementPage() {
           code,
           categoryName,
           brand,
+          series: series || undefined,
           name,
           colour,
           packing,
@@ -565,9 +575,9 @@ export default function ProductsManagementPage() {
         : line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
 
       if (cols.length >= 3) {
-        // If 10+ columns: Category, Brand, Code, Name, Colour, Packing, ListPrice, WithBillDisc, WithoutBillDisc, GST, Photo, Desc
         let categoryName = 'Metal Box';
         let brand = 'Havery Gold';
+        let series = '';
         let code = '';
         let name = '';
         let colour = '';
@@ -580,19 +590,37 @@ export default function ProductsManagementPage() {
         let description = '';
 
         if (cols.length >= 8) {
-          // Standard current schema
-          categoryName = cols[0] || 'Metal Box';
-          brand = cols[1] || 'Havery Gold';
-          code = cols[2] || '';
-          name = cols[3] || '';
-          colour = cols[4] || '';
-          packing = cols[5] || '';
-          listPrice = parseFloat(cols[6] || '0') || 0;
-          discountPct = parseFloat(cols[7] || '0') || 0;
-          if (cols[8]) withoutBillDiscountPct = parseFloat(cols[8]);
-          if (cols[9]) gstRate = parseFloat(cols[9]) || 18;
-          if (cols[10]) photoUrl = cols[10];
-          if (cols[11]) description = cols[11];
+          // Check if format includes Series (13 cols): Category, Brand, Series, Code, Name, Colour, Packing, ListPrice...
+          const hasSeriesCol = cols.length >= 9 && !isNaN(parseFloat(cols[7] || '')) && isNaN(parseFloat(cols[4] || ''));
+          if (hasSeriesCol) {
+            categoryName = cols[0] || 'Metal Box';
+            brand = cols[1] || 'Havery Gold';
+            series = cols[2] || '';
+            code = cols[3] || '';
+            name = cols[4] || '';
+            colour = cols[5] || '';
+            packing = cols[6] || '';
+            listPrice = parseFloat(cols[7] || '0') || 0;
+            discountPct = parseFloat(cols[8] || '0') || 0;
+            if (cols[9]) withoutBillDiscountPct = parseFloat(cols[9]);
+            if (cols[10]) gstRate = parseFloat(cols[10]) || 18;
+            if (cols[11]) photoUrl = cols[11];
+            if (cols[12]) description = cols[12];
+          } else {
+            // Standard 12 cols: Category, Brand, Code, Name, Colour, Packing, ListPrice...
+            categoryName = cols[0] || 'Metal Box';
+            brand = cols[1] || 'Havery Gold';
+            code = cols[2] || '';
+            name = cols[3] || '';
+            colour = cols[4] || '';
+            packing = cols[5] || '';
+            listPrice = parseFloat(cols[6] || '0') || 0;
+            discountPct = parseFloat(cols[7] || '0') || 0;
+            if (cols[8]) withoutBillDiscountPct = parseFloat(cols[8]);
+            if (cols[9]) gstRate = parseFloat(cols[9]) || 18;
+            if (cols[10]) photoUrl = cols[10];
+            if (cols[11]) description = cols[11];
+          }
         } else {
           // Fallback legacy shorthand: Code, Category, Name, ListPrice, DiscountPct, GstRate
           code = cols[0] || '';
@@ -608,6 +636,7 @@ export default function ProductsManagementPage() {
             code: code.toUpperCase(),
             categoryName,
             brand,
+            series: series || undefined,
             name,
             colour,
             packing,
@@ -1157,8 +1186,8 @@ export default function ProductsManagementPage() {
                 <p className="text-xs text-slate-600">
                   Paste rows directly from Excel or type comma/tab-separated values:{'\n'}
                   <span className="font-mono text-[11px] text-slate-400 block mt-1 leading-relaxed">
-                    Format: Category, Brand, Code, Name, Colour, Packing, List Price, With Bill Disc %, Without Bill Disc %, GST %, Photo URL, Description{'\n'}
-                    Example: Metal Box, Havery Gold, H2MB12MM, 12 Module (12MM), Silver GI, 10 Pcs/Box, 240, 0, 0, 18
+                    Format: Category, Brand, Series, Code, Name, Colour, Packing, List Price, With Bill Disc %, Without Bill Disc %, GST %, Photo URL, Description{'\n'}
+                    Example: Metal Box, HG Store, Modular Series, H2MB12MM, 12 Module (12MM), Silver GI, 10 Pcs/Box, 240, 0, 0, 18
                   </span>
                 </p>
                 <textarea
@@ -1193,6 +1222,7 @@ export default function ProductsManagementPage() {
                         <th className="p-2">Code</th>
                         <th className="p-2">Category</th>
                         <th className="p-2">Brand</th>
+                        <th className="p-2">Series</th>
                         <th className="p-2">Name</th>
                         <th className="p-2">Colour</th>
                         <th className="p-2">Packing</th>
@@ -1208,6 +1238,15 @@ export default function ProductsManagementPage() {
                           <td className="p-2 font-mono font-bold text-slate-900">{p.code}</td>
                           <td className="p-2 font-medium">{p.categoryName}</td>
                           <td className="p-2 text-slate-600">{p.brand || 'Havery Gold'}</td>
+                          <td className="p-2">
+                            {p.series ? (
+                              <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
+                                ✨ {p.series}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 text-xs">-</span>
+                            )}
+                          </td>
                           <td className="p-2 font-semibold text-slate-800">{p.name}</td>
                           <td className="p-2 text-slate-500">{p.colour || '-'}</td>
                           <td className="p-2 text-slate-500">{p.packing || '-'}</td>
