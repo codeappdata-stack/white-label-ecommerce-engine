@@ -177,6 +177,11 @@ export const CartModal: React.FC<CartModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [existingOrderNumber, setExistingOrderNumber] = useState<string | null>(null);
 
+  // Reset orderNumber whenever cart items, quantities, or billing mode change
+  useEffect(() => {
+    setExistingOrderNumber(null);
+  }, [cart, cartBillingMode]);
+
   const isWithBill = cartBillingMode === 'with_bill';
   const totals = calculateCartTotals(cart, 18, cartBillingMode);
 
@@ -499,6 +504,9 @@ export const CartModal: React.FC<CartModalProps> = ({
                             Rate: {formatCurrency(pricing.finalPrice, currencySymbol)}/unit (No Tax)
                           </Text>
                         )}
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: isWithBill ? theme.primaryColor : '#0f766e', marginTop: 3 }}>
+                          Item Total: {formatCurrency(pricing.finalPrice * item.quantity, currencySymbol)} ({item.quantity} × {formatCurrency(pricing.finalPrice, currencySymbol)})
+                        </Text>
                       </View>
 
                       {/* Quantity Stepper with Direct Number Input */}

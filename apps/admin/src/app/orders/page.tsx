@@ -28,21 +28,48 @@ interface AdminOrder {
 }
 
 function parseOrderItems(order: AdminOrder): SlipItem[] {
+  const isWithBill = order.billingMode === 'with_bill';
   if (Array.isArray(order.items) && order.items.length > 0) {
-    return order.items.map((it: any) => ({
-      name: it.productName || it.name || it.product?.name || 'Item',
-      quantity: Number(it.quantity || it.qty || 1),
-      unit: it.unit || 'Nos',
-      amount: Number(
-        it.finalPrice !== undefined
-          ? it.finalPrice
-          : it.subtotal !== undefined
-          ? it.subtotal
-          : it.amount !== undefined
-          ? it.amount
-          : (Number(it.price || it.listPrice || 0) * (Number(it.quantity) || 1))
-      ),
-    }));
+    return order.items.map((it: any) => {
+      const quantity = Number(it.quantity || it.qty || 1);
+      let amount = 0;
+      if (isWithBill) {
+        if (it.netPrice !== undefined && it.netPrice > 0) {
+          amount = Number((it.netPrice * quantity).toFixed(2));
+        } else if (it.finalPrice !== undefined && it.finalPrice > 0) {
+          const net = it.finalPrice / (1 + (it.gstRate || 18) / 100);
+          amount = Number((net * quantity).toFixed(2));
+        } else if (it.amount !== undefined) {
+          amount = Number(it.amount);
+        } else {
+          const list = Number(it.price || it.listPrice || 0);
+          const disc = Number(it.discountPct || 0);
+          const gross = list * (1 - disc / 100);
+          const net = gross / 1.18;
+          amount = Number((net * quantity).toFixed(2));
+        }
+      } else {
+        // without_bill (Estimate)
+        if (it.finalPrice !== undefined && it.finalPrice > 0) {
+          amount = Number((it.finalPrice * quantity).toFixed(2));
+        } else if (it.listPrice !== undefined && it.listPrice > 0) {
+          const disc = Number(it.discountPct || 0);
+          const rate = it.listPrice * (1 - disc / 100);
+          amount = Number((rate * quantity).toFixed(2));
+        } else if (it.amount !== undefined) {
+          amount = Number(it.amount);
+        } else {
+          amount = Number((Number(it.price || 0) * quantity).toFixed(2));
+        }
+      }
+
+      return {
+        name: it.productName || it.name || it.product?.name || 'Item',
+        quantity,
+        unit: it.unit || 'Nos',
+        amount,
+      };
+    });
   }
 
   if (order.itemsSummary) {

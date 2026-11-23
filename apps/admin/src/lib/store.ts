@@ -305,6 +305,22 @@ export function saveProduct(product: SeedProduct): SeedProduct[] {
     store.products.unshift(product);
   }
 
+  // Auto-register category if not existing
+  if (product.categoryName && product.categoryName.trim()) {
+    const catName = product.categoryName.trim();
+    const hasCategory = store.categories.some(
+      (c) => c.name.toLowerCase() === catName.toLowerCase()
+    );
+    if (!hasCategory) {
+      store.categories.push({
+        name: catName,
+        slug: catName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        icon: '▤',
+        sortOrder: store.categories.length + 1,
+      });
+    }
+  }
+
   saveStore(store);
   return store.products;
 }

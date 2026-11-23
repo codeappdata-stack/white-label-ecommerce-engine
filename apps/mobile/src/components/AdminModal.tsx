@@ -132,6 +132,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   ]);
   const [isAddingNewBrandInline, setIsAddingNewBrandInline] = useState(false);
   const [inlineBrandName, setInlineBrandName] = useState('');
+  const [isAddingNewCatInline, setIsAddingNewCatInline] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
 
   // Category Management State
   const [adminCategories, setAdminCategories] = useState<MobileAdminCategory[]>([]);
@@ -288,6 +290,28 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       Alert.alert('Brand Added', `Brand "${clean}" has been added and selected.`);
     } else {
       Alert.alert('Error', 'Could not save brand. Check network connection.');
+    }
+  };
+
+  const handleSaveInlineCategory = async () => {
+    if (!inlineCatName.trim()) {
+      Alert.alert('Required', 'Please enter a category name.');
+      return;
+    }
+    const clean = inlineCatName.trim();
+    const ok = await saveAdminCategory({ name: clean, icon: '▤' });
+    if (ok) {
+      setAdminCategories((prev) => [...prev, { name: clean, slug: clean.toLowerCase().replace(/[^a-z0-9]+/g, '-'), icon: '▤' }]);
+      if (editingProduct) {
+        setEditCategory(clean);
+      } else {
+        setNewProdCategory(clean);
+      }
+      setInlineCatName('');
+      setIsAddingNewCatInline(false);
+      Alert.alert('Category Added', `Category "${clean}" has been added and selected.`);
+    } else {
+      Alert.alert('Error', 'Could not save category. Check network connection.');
     }
   };
 
@@ -2168,48 +2192,71 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </View>
                 )}
 
-                {/* EDIT PRODUCT DRAWER */}
+                {/* EDIT PRODUCT DRAWER - Fully Scrollable */}
                 {editingProduct && (
-                  <View style={styles.editProductForm}>
-                    <View style={styles.formTitleRow}>
-                      <Text style={styles.formTitle}>
-                        ✏️ Edit Product: <Text style={{ color: theme.primaryColor }}>{editingProduct.code}</Text>
-                      </Text>
-                      <TouchableOpacity onPress={() => setEditingProduct(null)}>
-                        <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: 'bold' }}>✕ Cancel</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <Text style={styles.inputMiniLabel}>Product Name / Variant *</Text>
-                    <TextInput
-                      style={styles.formInput}
-                      placeholder="Product Name"
-                      placeholderTextColor="#94a3b8"
-                      value={editName}
-                      onChangeText={setEditName}
-                    />
-
-                    <Text style={styles.inputMiniLabel}>Category * (Tap chip to select)</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
-                      {availableCategories.map((c) => (
-                        <TouchableOpacity
-                          key={c}
-                          onPress={() => setEditCategory(c)}
-                          style={[styles.miniChip, editCategory === c && styles.miniChipActive]}
-                        >
-                          <Text style={[styles.miniChipText, editCategory === c && styles.miniChipTextActive]}>
-                            {c}
-                          </Text>
+                  <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
+                    <View style={styles.editProductForm}>
+                      <View style={styles.formTitleRow}>
+                        <Text style={styles.formTitle}>
+                          ✏️ Edit Product: <Text style={{ color: theme.primaryColor }}>{editingProduct.code}</Text>
+                        </Text>
+                        <TouchableOpacity onPress={() => setEditingProduct(null)}>
+                          <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: 'bold' }}>✕ Cancel</Text>
                         </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                    <TextInput
-                      style={styles.formInput}
-                      placeholder="Category"
-                      placeholderTextColor="#94a3b8"
-                      value={editCategory}
-                      onChangeText={setEditCategory}
-                    />
+                      </View>
+
+                      <Text style={styles.inputMiniLabel}>Product Name / Variant *</Text>
+                      <TextInput
+                        style={styles.formInput}
+                        placeholder="Product Name"
+                        placeholderTextColor="#94a3b8"
+                        value={editName}
+                        onChangeText={setEditName}
+                      />
+
+                      <Text style={styles.inputMiniLabel}>Category * (Tap chip to select)</Text>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                        {availableCategories.map((c) => (
+                          <TouchableOpacity
+                            key={c}
+                            onPress={() => setEditCategory(c)}
+                            style={[styles.miniChip, editCategory === c && styles.miniChipActive]}
+                          >
+                            <Text style={[styles.miniChipText, editCategory === c && styles.miniChipTextActive]}>
+                              {c}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                        <TouchableOpacity
+                          onPress={() => setIsAddingNewCatInline(!isAddingNewCatInline)}
+                          style={[styles.miniChip, { backgroundColor: '#f0fdf4', borderColor: '#86efac' }]}
+                        >
+                          <Text style={[styles.miniChipText, { color: '#16a34a' }]}>+ New Category</Text>
+                        </TouchableOpacity>
+                      </ScrollView>
+
+                      {isAddingNewCatInline && (
+                        <View style={styles.inlineBrandBox}>
+                          <TextInput
+                            style={styles.inlineBrandInput}
+                            placeholder="New category name (e.g. Surface Box)..."
+                            placeholderTextColor="#94a3b8"
+                            value={inlineCatName}
+                            onChangeText={setInlineCatName}
+                          />
+                          <TouchableOpacity onPress={handleSaveInlineCategory} style={styles.inlineBrandBtn}>
+                            <Text style={styles.inlineBrandBtnText}>Save Category</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+
+                      <TextInput
+                        style={styles.formInput}
+                        placeholder="Category"
+                        placeholderTextColor="#94a3b8"
+                        value={editCategory}
+                        onChangeText={setEditCategory}
+                      />
 
                     <Text style={styles.inputMiniLabel}>Brand * (Tap chip to avoid typos)</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
@@ -2410,10 +2457,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       )}
                     </TouchableOpacity>
                   </View>
+                  </ScrollView>
                 )}
 
-                {/* Add Product Form with Titles & Quick Chips */}
+                {/* Add Product Form with Titles & Quick Chips - Fully Scrollable */}
                 {isAddingProduct && !editingProduct && (
+                  <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
                   <View style={styles.addProductForm}>
                     <Text style={styles.formTitle}>Add New Product to Catalog</Text>
 
@@ -2449,7 +2498,29 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           </Text>
                         </TouchableOpacity>
                       ))}
+                      <TouchableOpacity
+                        onPress={() => setIsAddingNewCatInline(!isAddingNewCatInline)}
+                        style={[styles.miniChip, { backgroundColor: '#f0fdf4', borderColor: '#86efac' }]}
+                      >
+                        <Text style={[styles.miniChipText, { color: '#16a34a' }]}>+ New Category</Text>
+                      </TouchableOpacity>
                     </ScrollView>
+
+                    {isAddingNewCatInline && (
+                      <View style={styles.inlineBrandBox}>
+                        <TextInput
+                          style={styles.inlineBrandInput}
+                          placeholder="New category name (e.g. Surface Box)..."
+                          placeholderTextColor="#94a3b8"
+                          value={inlineCatName}
+                          onChangeText={setInlineCatName}
+                        />
+                        <TouchableOpacity onPress={handleSaveInlineCategory} style={styles.inlineBrandBtn}>
+                          <Text style={styles.inlineBrandBtnText}>Save Category</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
                     <TextInput
                       style={styles.formInput}
                       placeholder="Category (e.g. Metal Box)"
@@ -2650,9 +2721,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       <Text style={styles.saveProductBtnText}>✓ Save to Catalog</Text>
                     </TouchableOpacity>
                   </View>
+                  </ScrollView>
                 )}
 
-                {/* Products List */}
+                {/* Products List - Hidden while adding or editing to allow full form scrolling */}
+                {!editingProduct && !isAddingProduct && (
                 <FlatList
                   data={filteredCatalog}
                   keyExtractor={(item) => item.code}
@@ -2731,6 +2804,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     );
                   }}
                 />
+                )}
               </View>
             )}
 
@@ -2823,8 +2897,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </View>
                 )}
 
-                {/* EDIT CATEGORY DRAWER */}
+                {/* EDIT CATEGORY DRAWER - Fully Scrollable */}
                 {editingCat && (
+                  <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
                   <View style={styles.editProductForm}>
                     <View style={styles.formTitleRow}>
                       <Text style={styles.formTitle}>
@@ -2944,10 +3019,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       )}
                     </TouchableOpacity>
                   </View>
+                  </ScrollView>
                 )}
 
-                {/* ADD CATEGORY DRAWER */}
+                {/* ADD CATEGORY DRAWER - Fully Scrollable */}
                 {isAddingCategory && !editingCat && (
+                  <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
                   <View style={styles.addProductForm}>
                     <Text style={styles.formTitle}>Create New Category</Text>
 
@@ -3060,9 +3137,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       )}
                     </TouchableOpacity>
                   </View>
+                  </ScrollView>
                 )}
 
-                {/* Categories List */}
+                {/* Categories List - Visible when not adding or editing */}
+                {!editingCat && !isAddingCategory && (
                 <FlatList
                   data={
                     adminCategories.length > 0
@@ -3149,6 +3228,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     );
                   }}
                 />
+                )}
               </View>
             )}
 

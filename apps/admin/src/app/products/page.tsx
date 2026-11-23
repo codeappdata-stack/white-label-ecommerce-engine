@@ -1244,15 +1244,26 @@ export default function ProductsManagementPage() {
       {/* Add / Edit Product Modal */}
       {isProductModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
-            <h3 className="text-lg font-extrabold text-slate-900 mb-1">
-              {editingCode ? `Edit Product: ${editingCode}` : 'Add New Wholesale Product'}
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Enter product code, name, category, and list price. Updates reflect immediately in the mobile catalog.
-            </p>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between mb-2 shrink-0">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 mb-0.5">
+                  {editingCode ? `Edit Product: ${editingCode}` : 'Add New Wholesale Product'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Enter product code, name, category, and list price. Updates reflect immediately in the catalog.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsProductModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold text-lg p-1"
+              >
+                ✕
+              </button>
+            </div>
 
-            <form onSubmit={handleSaveProduct} className="space-y-3">
+            <form onSubmit={handleSaveProduct} className="space-y-3 overflow-y-auto pr-1 flex-1">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Product Code *</label>
@@ -1266,10 +1277,26 @@ export default function ProductsManagementPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Category *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">Category *</label>
+                    <button
+                      type="button"
+                      onClick={() => setIsCategoryModalOpen(true)}
+                      className="text-[11px] font-bold text-red-600 hover:text-red-700 underline"
+                      title="Add a new category"
+                    >
+                      + New
+                    </button>
+                  </div>
                   <select
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value)}
+                    onChange={(e) => {
+                      if (e.target.value === '__add_new__') {
+                        setIsCategoryModalOpen(true);
+                      } else {
+                        setFormCategory(e.target.value);
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium"
                   >
                     {categories.map((c) => (
@@ -1277,6 +1304,7 @@ export default function ProductsManagementPage() {
                         {c.name}
                       </option>
                     ))}
+                    <option value="__add_new__">+ Add New Category...</option>
                   </select>
                 </div>
               </div>
@@ -1437,7 +1465,7 @@ export default function ProductsManagementPage() {
                 />
               </div>
 
-              <div className="flex justify-end space-x-2 pt-3">
+              <div className="sticky bottom-0 bg-white pt-3 pb-1 border-t border-slate-100 flex justify-end space-x-2">
                 <button
                   type="button"
                   onClick={() => setIsProductModalOpen(false)}

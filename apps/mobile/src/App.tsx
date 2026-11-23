@@ -17,7 +17,6 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProductCard } from './components/ProductCard';
 import { CategoryFilters } from './components/CategoryFilters';
 import { BrandFilters } from './components/BrandFilters';
-import { SeriesFilters } from './components/SeriesFilters';
 import { CartModal } from './components/CartModal';
 import { AdminModal } from './components/AdminModal';
 import { CustomerAuthModal } from './components/CustomerAuthModal';
@@ -51,7 +50,6 @@ const MainScreen: React.FC = () => {
   const [currentView, setCurrentView] = useState<'categories' | 'products'>('categories');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedBrand, setSelectedBrand] = useState<string>('All');
-  const [selectedSeries, setSelectedSeries] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Customer Login & Profile State (Persistent session)
@@ -141,43 +139,17 @@ const MainScreen: React.FC = () => {
     }
   }, [availableBrands, selectedBrand]);
 
-  // 1st Category -> 2nd Brand -> 3rd Series Hierarchy: Available series for selected category + brand
-  const availableSeries = useMemo(() => {
-    const pool = products.filter((p) => {
-      const matchesCategory = selectedCategory === 'All' || p.categoryName === selectedCategory;
-      const matchesBrand = selectedBrand === 'All' || p.brand === selectedBrand;
-      return matchesCategory && matchesBrand;
-    });
-
-    const seriesSet = new Set<string>();
-    pool.forEach((p) => {
-      if (p.series && p.series.trim()) {
-        seriesSet.add(p.series.trim());
-      }
-    });
-
-    return ['All', ...Array.from(seriesSet)];
-  }, [products, selectedCategory, selectedBrand]);
-
-  // Reset selectedSeries if it's no longer present in available series
-  useEffect(() => {
-    if (selectedSeries !== 'All' && !availableSeries.includes(selectedSeries)) {
-      setSelectedSeries('All');
-    }
-  }, [availableSeries, selectedSeries]);
-
   // Active Banner & View Mode
   const activeBanner = banners.find((b) => b.isActive) || banners[0];
   const activeCategoryObj = categories.find((c) => c.name === selectedCategory);
   const isViewingProducts = currentView === 'products' || searchQuery.trim().length > 0;
 
-  // Filter products by 1st Category, 2nd Brand, 3rd Series, and Search Query
+  // Filter products by Category, Brand, and Search Query
   const filteredProducts = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return products.filter((p) => {
       const matchesCategory = selectedCategory === 'All' || p.categoryName === selectedCategory;
       const matchesBrand = selectedBrand === 'All' || p.brand === selectedBrand;
-      const matchesSeries = selectedSeries === 'All' || p.series === selectedSeries;
       const matchesQuery =
         !q ||
         p.name.toLowerCase().includes(q) ||
@@ -186,9 +158,9 @@ const MainScreen: React.FC = () => {
         (p.brand && p.brand.toLowerCase().includes(q)) ||
         (p.series && p.series.toLowerCase().includes(q)) ||
         (p.colour && p.colour.toLowerCase().includes(q));
-      return matchesCategory && matchesBrand && matchesSeries && matchesQuery;
+      return matchesCategory && matchesBrand && matchesQuery;
     });
-  }, [products, selectedCategory, selectedBrand, selectedSeries, searchQuery]);
+  }, [products, selectedCategory, selectedBrand, searchQuery]);
 
   // Wishlist toggle & items list
   const handleToggleWishlist = useCallback((product: Product) => {
@@ -260,12 +232,12 @@ const MainScreen: React.FC = () => {
     (productId: string, billingMode: BillingMode, quantity: number) => {
       if (quantity <= 0) {
         setCart((prev) =>
-          prev.filter((item) => !(item.product.id === productId && item.billingMode === billingMode))
+          prev.filter((item) => item.product.id !== productId)
         );
       } else {
         setCart((prev) =>
           prev.map((item) =>
-            item.product.id === productId && item.billingMode === billingMode
+            item.product.id === productId
               ? { ...item, quantity }
               : item
           )
@@ -274,6 +246,11 @@ const MainScreen: React.FC = () => {
     },
     []
   );
+
+  const handleBillingModeChange = useCallback((mode: BillingMode) => {
+    setGlobalBillingMode(mode);
+    setCart((prev) => prev.map((item) => ({ ...item, billingMode: mode })));
+  }, []);
 
   const handleAddAllWishlistToCart = () => {
     wishlistProducts.forEach((p) => {
@@ -406,17 +383,16 @@ const MainScreen: React.FC = () => {
             <Text style={styles.searchCountText}>
               {searchQuery.trim().length > 0
                 ? `Found ${filteredProducts.length} matching products for "${searchQuery}"`
-                : selectedCategory !== 'All' || selectedBrand !== 'All' || selectedSeries !== 'All'
-                ? `Showing ${filteredProducts.length} products in ${selectedCategory}${selectedBrand !== 'All' ? ` › ${selectedBrand}` : ''}${selectedSeries !== 'All' ? ` › ${selectedSeries}` : ''}`
+                : selectedCategory !== 'All' || selectedBrand !== 'All'
+                ? `Showing ${filteredProducts.length} products in ${selectedCategory}${selectedBrand !== 'All' ? ` › ${selectedBrand}` : ''}`
                 : `Showing all ${filteredProducts.length} catalog products`}
             </Text>
-            {(searchQuery.length > 0 || selectedCategory !== 'All' || selectedBrand !== 'All' || selectedSeries !== 'All') && (
+            {(searchQuery.length > 0 || selectedCategory !== 'All' || selectedBrand !== 'All') && (
               <TouchableOpacity
                 onPress={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
                   setSelectedBrand('All');
-                  setSelectedSeries('All');
                 }}
               >
                 <Text style={styles.resetFiltersText}>Reset Filters</Text>
@@ -526,7 +502,7 @@ const MainScreen: React.FC = () => {
                   { backgroundColor: theme.primaryColor },
                 ],
               ]}
-              onPress={() => setGlobalBillingMode('with_bill')}
+              onPress={() => handleBillingModeChange('with_bill')}
               activeOpacity={0.85}
             >
               <Text
@@ -555,7 +531,7 @@ const MainScreen: React.FC = () => {
                   { backgroundColor: '#0f766e' },
                 ],
               ]}
-              onPress={() => setGlobalBillingMode('without_bill')}
+              onPress={() => handleBillingModeChange('without_bill')}
               activeOpacity={0.85}
             >
               <Text
@@ -627,7 +603,6 @@ const MainScreen: React.FC = () => {
                       onPress={() => {
                         setSelectedCategory(cat.name);
                         setSelectedBrand('All');
-                        setSelectedSeries('All');
                         setCurrentView('products');
                       }}
                       activeOpacity={0.8}
@@ -675,7 +650,6 @@ const MainScreen: React.FC = () => {
                   setCurrentView('categories');
                   setSelectedCategory('All');
                   setSelectedBrand('All');
-                  setSelectedSeries('All');
                   setSearchQuery('');
                 }}
                 activeOpacity={0.8}
@@ -696,27 +670,13 @@ const MainScreen: React.FC = () => {
               </View>
             </View>
 
-            {/* 2nd Level: BRAND SELECTOR */}
+            {/* BRAND SELECTOR */}
             {availableBrands.length > 2 && (
-              <View style={{ marginBottom: 4 }}>
+              <View style={{ marginBottom: 8 }}>
                 <BrandFilters
                   brands={availableBrands}
                   selectedBrand={selectedBrand}
-                  onSelectBrand={(b) => {
-                    setSelectedBrand(b);
-                    setSelectedSeries('All');
-                  }}
-                />
-              </View>
-            )}
-
-            {/* 3rd Level: SERIES SELECTOR */}
-            {availableSeries.length > 2 && (
-              <View style={{ marginBottom: 8 }}>
-                <SeriesFilters
-                  seriesList={availableSeries}
-                  selectedSeries={selectedSeries}
-                  onSelectSeries={setSelectedSeries}
+                  onSelectBrand={setSelectedBrand}
                 />
               </View>
             )}
@@ -742,13 +702,12 @@ const MainScreen: React.FC = () => {
             {filteredProducts.length === 0 ? (
               <View style={styles.emptyProducts}>
                 <Text style={styles.emptyProductsIcon}>🔍</Text>
-                <Text style={styles.emptyProductsText}>No products match your search or brand/series filters.</Text>
+                <Text style={styles.emptyProductsText}>No products match your search or brand filter.</Text>
                 <TouchableOpacity
                   style={styles.emptyResetBtn}
                   onPress={() => {
                     setSearchQuery('');
                     setSelectedBrand('All');
-                    setSelectedSeries('All');
                   }}
                 >
                   <Text style={styles.emptyResetBtnText}>Show All in Category</Text>
@@ -821,7 +780,7 @@ const MainScreen: React.FC = () => {
         onClose={() => setIsCartOpen(false)}
         cart={cart}
         globalBillingMode={globalBillingMode}
-        onUpdateBillingMode={setGlobalBillingMode}
+        onUpdateBillingMode={handleBillingModeChange}
         onUpdateQuantity={handleUpdateQuantity}
         onClearCart={() => setCart([])}
         loggedCustomer={customer}

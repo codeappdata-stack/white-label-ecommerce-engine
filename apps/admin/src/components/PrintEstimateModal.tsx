@@ -33,23 +33,50 @@ interface PrintEstimateModalProps {
   onClose: () => void;
 }
 
-export function parseEstimateItems(order: PrintOrderData): EstimateItem[] {
+export function parseEstimateItems(order: PrintOrderData, docType?: DocumentType): EstimateItem[] {
+  const isTax = docType !== undefined ? docType === 'Tax Invoice' : order.billingMode === 'with_bill';
   if (Array.isArray(order.items) && order.items.length > 0) {
-    return order.items.map((it: any) => ({
-      name: it.productName || it.name || it.product?.name || 'Item',
-      quantity: Number(it.quantity || it.qty || 1),
-      unit: it.unit || 'Nos',
-      amount: Number(
-        it.finalPrice !== undefined
-          ? it.finalPrice
-          : it.subtotal !== undefined
-          ? it.subtotal
-          : it.amount !== undefined
-          ? it.amount
-          : Number(it.price || it.listPrice || 0) * (Number(it.quantity) || 1)
-      ),
-      hsn: it.hsn || it.hsnCode || '8536',
-    }));
+    return order.items.map((it: any) => {
+      const quantity = Number(it.quantity || it.qty || 1);
+      let amount = 0;
+      if (isTax) {
+        if (it.netPrice !== undefined && it.netPrice > 0) {
+          amount = Number((it.netPrice * quantity).toFixed(2));
+        } else if (it.finalPrice !== undefined && it.finalPrice > 0) {
+          const net = it.finalPrice / (1 + (it.gstRate || 18) / 100);
+          amount = Number((net * quantity).toFixed(2));
+        } else if (it.amount !== undefined) {
+          amount = Number(it.amount);
+        } else {
+          const list = Number(it.price || it.listPrice || 0);
+          const disc = Number(it.discountPct || 0);
+          const gross = list * (1 - disc / 100);
+          const net = gross / 1.18;
+          amount = Number((net * quantity).toFixed(2));
+        }
+      } else {
+        // Estimate (No Tax)
+        if (it.finalPrice !== undefined && it.finalPrice > 0) {
+          amount = Number((it.finalPrice * quantity).toFixed(2));
+        } else if (it.listPrice !== undefined && it.listPrice > 0) {
+          const disc = Number(it.discountPct || 0);
+          const rate = it.listPrice * (1 - disc / 100);
+          amount = Number((rate * quantity).toFixed(2));
+        } else if (it.amount !== undefined) {
+          amount = Number(it.amount);
+        } else {
+          amount = Number((Number(it.price || 0) * quantity).toFixed(2));
+        }
+      }
+
+      return {
+        name: it.productName || it.name || it.product?.name || 'Item',
+        quantity,
+        unit: it.unit || 'Nos',
+        amount,
+        hsn: it.hsn || it.hsnCode || '8536',
+      };
+    });
   }
 
   if (order.itemsSummary) {
@@ -147,8 +174,8 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
     updateFineY(0);
   };
 
-  // Parse items
-  const items = useMemo(() => parseEstimateItems(order), [order]);
+  // Parse items dynamically based on selected documentType (Tax Invoice vs Estimate)
+  const items = useMemo(() => parseEstimateItems(order, docType), [order, docType]);
 
   // Generate PDF result
   const pdfResult = useMemo<GeneratedPdfResult | null>(() => {
@@ -157,6 +184,13 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
     if (activeTab === 'alignment') {
       return generateAlignmentTestPdf(fineX, fineY);
     }
+
+    const isTax = docType === 'Tax Invoice';
+    const calculatedSubtotal = Number(items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0).toFixed(2));
+    const originalMatchesMode = (isTax && order.billingMode === 'with_bill') || (!isTax && order.billingMode === 'without_bill');
+    const subtotal = originalMatchesMode && order.subtotal !== undefined ? order.subtotal : calculatedSubtotal;
+    const gstAmount = isTax ? (originalMatchesMode && order.gstTotal !== undefined ? order.gstTotal : Number((subtotal * 0.18).toFixed(2))) : 0;
+    const grandTotal = originalMatchesMode && order.grandTotal !== undefined ? order.grandTotal : Math.round(subtotal + gstAmount);
 
     return generateEstimatePdf({
       documentType: docType,
@@ -167,9 +201,9 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
       customerGstin: order.customerGstin,
       sellerGstin: '29AAACH7409R1ZZ',
       items,
-      subtotal: order.subtotal,
-      gstAmount: order.gstTotal,
-      grandTotal: order.grandTotal,
+      subtotal,
+      gstAmount,
+      grandTotal,
       density,
       fineOffsetXmm: fineX,
       fineOffsetYmm: fineY,

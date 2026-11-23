@@ -30,19 +30,43 @@ export interface GeneratePdfParams {
  */
 export function buildOrderHtml(params: GeneratePdfParams): string {
   const paperSize = params.paperSize || 'A6';
+  const isWithBill = params.billingMode === 'with_bill';
 
   const slipItems: SlipItem[] = (params.items || []).map((it: any) => {
     const name = it.productName || it.name || it.product?.name || 'Item';
     const quantity = Number(it.quantity || it.qty || 1);
-    const amount = Number(
-      it.finalPrice !== undefined
-        ? it.finalPrice
-        : it.subtotal !== undefined
-        ? it.subtotal
-        : it.amount !== undefined
-        ? it.amount
-        : (Number(it.price || it.listPrice || 0) * quantity)
-    );
+
+    let amount = 0;
+    if (isWithBill) {
+      if (it.netPrice !== undefined && it.netPrice > 0) {
+        amount = Number((it.netPrice * quantity).toFixed(2));
+      } else if (it.finalPrice !== undefined && it.finalPrice > 0) {
+        const net = it.finalPrice / (1 + (it.gstRate || 18) / 100);
+        amount = Number((net * quantity).toFixed(2));
+      } else if (it.amount !== undefined) {
+        amount = Number(it.amount);
+      } else {
+        const list = Number(it.price || it.listPrice || 0);
+        const disc = Number(it.discountPct || 0);
+        const gross = list * (1 - disc / 100);
+        const net = gross / 1.18;
+        amount = Number((net * quantity).toFixed(2));
+      }
+    } else {
+      // without_bill (Estimate)
+      if (it.finalPrice !== undefined && it.finalPrice > 0) {
+        amount = Number((it.finalPrice * quantity).toFixed(2));
+      } else if (it.listPrice !== undefined && it.listPrice > 0) {
+        const disc = Number(it.discountPct || 0);
+        const rate = it.listPrice * (1 - disc / 100);
+        amount = Number((rate * quantity).toFixed(2));
+      } else if (it.amount !== undefined) {
+        amount = Number(it.amount);
+      } else {
+        amount = Number((Number(it.price || 0) * quantity).toFixed(2));
+      }
+    }
+
     const unit = it.unit || 'Nos';
     return {
       name,
