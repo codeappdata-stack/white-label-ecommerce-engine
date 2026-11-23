@@ -343,7 +343,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         setPasscode('');
         loadDashboardData();
       } else {
-        setAuthError('Invalid passcode. Default is admin123.');
+        setAuthError('Invalid passcode. Please try again.');
       }
     } catch {
       setAuthError('Connection error. Check your server address.');
@@ -1418,7 +1418,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <Text style={styles.authInputLabel}>Enter Admin Passcode:</Text>
                 <TextInput
                   style={styles.authInput}
-                  placeholder="Passcode (Default: admin123)"
+                  placeholder="Enter Admin Passcode"
                   placeholderTextColor="#94a3b8"
                   secureTextEntry
                   value={passcode}
@@ -1458,7 +1458,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     Master Key Passcode Reset
                   </Text>
                   <Text style={{ fontSize: 11, color: '#94a3b8', marginBottom: 10, lineHeight: 16 }}>
-                    Enter Master Recovery Key (Default: HG-RESET-2026) to set a new admin passcode:
+                    Enter Master Recovery Key to set a new admin passcode:
                   </Text>
 
                   <TextInput
@@ -1472,7 +1472,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                   <TextInput
                     style={[styles.authInput, { marginBottom: 12, backgroundColor: '#0f172a', color: '#ffffff', borderColor: '#475569' }]}
-                    placeholder="New Passcode (e.g. admin123)"
+                    placeholder="Enter New Passcode"
                     placeholderTextColor="#64748b"
                     value={forgotNewPassword}
                     onChangeText={setForgotNewPassword}
@@ -3623,7 +3623,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             </Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                               <Text style={{ fontSize: 11, color: '#64748b', marginRight: 4 }}>
-                                Default Password:
+                                Password:
                               </Text>
                               <Text
                                 style={{
@@ -3907,8 +3907,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <View style={[styles.settingsCard, { backgroundColor: '#f8fafc' }]}>
                   <Text style={styles.settingsCardTitle}>Security & Access</Text>
                   <Text style={styles.settingsCardDesc}>
-                    • Passcode is secured by the central Admin Key (Default:{' '}
-                    <Text style={{ fontWeight: 'bold' }}>admin123</Text>).{'\n'}• You can change this
+                    • Passcode is secured by the central Admin Key.{'\n'}• You can change this
                     key anytime on the web admin panel under Store Settings.{'\n'}• To exit admin
                     mode, tap the lock icon (🔒) in the top bar.
                   </Text>

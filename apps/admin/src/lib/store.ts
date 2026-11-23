@@ -804,7 +804,7 @@ export function verifyCustomerLogin(
   if (!isPasswordCorrect) {
     return {
       success: false,
-      message: `Incorrect password. Default password is 1st 4 letters of your Name + 1st 4 digits of Mobile (e.g. ${expectedPass.slice(0, 4)}...).`,
+      message: 'Incorrect password. Please check your password and try again.',
     };
   }
 

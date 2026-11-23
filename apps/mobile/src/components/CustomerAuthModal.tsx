@@ -164,12 +164,9 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
                 <Text style={styles.credValue}>+{regSuccessInfo.phone}</Text>
               </View>
               <View style={styles.credRow}>
-                <Text style={styles.credLabel}>Default Password:</Text>
+                <Text style={styles.credLabel}>Password:</Text>
                 <Text style={[styles.credValue, styles.credPass]}>{regSuccessInfo.password}</Text>
               </View>
-              <Text style={styles.credNote}>
-                (First 4 letters of your Name + First 4 digits of Mobile)
-              </Text>
             </View>
 
             <View style={styles.pendingNoticeBox}>
@@ -259,22 +256,13 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
                   <Text style={styles.inputLabel}>Password</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="e.g. RAJE9876"
+                    placeholder="Enter your password"
                     placeholderTextColor="#94a3b8"
                     secureTextEntry
-                    autoCapitalize="characters"
+                    autoCapitalize="none"
                     value={loginPassword}
                     onChangeText={setLoginPassword}
                   />
-                </View>
-
-                {/* Password Rule Hint */}
-                <View style={styles.hintBox}>
-                  <Text style={styles.hintTitle}>💡 Password Format Reminder</Text>
-                  <Text style={styles.hintText}>
-                    Default password is the <Text style={{ fontWeight: 'bold' }}>1st 4 letters of your Name</Text>{' '}
-                    + <Text style={{ fontWeight: 'bold' }}>1st 4 digits of your Mobile</Text> (e.g. "Rajesh" with "9876..." = <Text style={{ fontWeight: 'bold', color: '#0f172a' }}>RAJE9876</Text>).
-                  </Text>
                 </View>
 
                 {loginError ? <Text style={styles.errorText}>{loginError}</Text> : null}
@@ -346,16 +334,6 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
                     value={regGstin}
                     onChangeText={setRegGstin}
                   />
-                </View>
-
-                {/* Auto Password Explanation */}
-                <View style={styles.hintBox}>
-                  <Text style={styles.hintTitle}>🔒 Automatic Default Password</Text>
-                  <Text style={styles.hintText}>
-                    Your password will automatically be generated using your details:{'\n'}
-                    <Text style={{ fontWeight: 'bold' }}>1st 4 letters of your name + 1st 4 digits of your phone.</Text>{'\n'}
-                    Once Admin approves your registration, you can log in with that password.
-                  </Text>
                 </View>
 
                 <TouchableOpacity

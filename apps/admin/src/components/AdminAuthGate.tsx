@@ -153,7 +153,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 name="adminPasscode"
                 aria-label="Admin Access Key"
                 type="password"
-                placeholder="Enter admin password (Default: admin123)"
+                placeholder="Enter admin password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -193,12 +193,6 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             </button>
           </form>
 
-          <div className="mt-6 pt-4 border-t border-slate-200 text-center">
-            <span className="text-xs text-slate-700 font-medium">
-              Default password: <strong className="text-slate-900 font-bold font-mono">admin123</strong> (Changeable anytime in Settings)
-            </span>
-          </div>
-
           {/* Forgot Passcode / Master Recovery Modal */}
           {showForgotModal && (
             <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -233,7 +227,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       </label>
                       <input
                         type="password"
-                        placeholder="Default: HG-RESET-2026"
+                        placeholder="Enter Master Recovery Key"
                         value={recoveryKey}
                         onChange={(e) => setRecoveryKey(e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-red-500"
@@ -246,7 +240,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. admin123 or new password"
+                        placeholder="Enter new password"
                         value={newResetPassword}
                         onChange={(e) => setNewResetPassword(e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-red-500"
@@ -280,7 +274,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       Method 2: Server Terminal Reset
                     </div>
                     <p className="text-[11px] text-slate-300 mb-2">
-                      Run this command in the project directory to reset password to admin123:
+                      Run this command in the project directory to reset password:
                     </p>
                     <div className="bg-black/50 px-2.5 py-1.5 rounded text-emerald-400 text-xs">
                       npm run reset:password

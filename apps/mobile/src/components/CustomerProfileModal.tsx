@@ -200,14 +200,6 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
               </View>
             </View>
 
-            <View style={styles.passwordHintBox}>
-              <Text style={styles.passwordHintTitle}>🔑 Default Password Hint:</Text>
-              <Text style={styles.passwordHintText}>
-                First 4 letters of your Name + First 4 digits of your Phone
-                {customer.password ? ` (Current: ${customer.password})` : ''}
-              </Text>
-            </View>
-
             <TouchableOpacity style={styles.logoutBtn} onPress={handleLogoutPress} activeOpacity={0.8}>
               <Text style={styles.logoutBtnText}>🚪 Log Out of Account</Text>
             </TouchableOpacity>

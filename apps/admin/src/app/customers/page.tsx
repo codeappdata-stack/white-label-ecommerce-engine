@@ -149,7 +149,7 @@ export default function CustomersPage() {
 
   const handleSendWhatsAppCredentials = (c: StoreCustomer) => {
     const cleanPhone = c.phone.replace(/[^0-9]/g, '');
-    const msg = `Hello ${c.name},\nYour HG Store wholesale account has been APPROVED! 🎉\n\nLogin Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• Default Password: ${c.password}\n• GSTIN: ${c.gstin || 'Not provided'}\n\nYou can now log in to the HG Store app to view wholesale rates and place orders.`;
+    const msg = `Hello ${c.name},\nYour HG Store wholesale account has been APPROVED! 🎉\n\nLogin Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• Password: ${c.password}\n• GSTIN: ${c.gstin || 'Not provided'}\n\nYou can now log in to the HG Store app to view wholesale rates and place orders.`;
     window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
@@ -317,7 +317,7 @@ export default function CustomersPage() {
                 <th className="py-3.5 px-4">Customer Details</th>
                 <th className="py-3.5 px-4">Mobile & Login ID</th>
                 <th className="py-3.5 px-4">GST Number</th>
-                <th className="py-3.5 px-4">Default Password</th>
+                <th className="py-3.5 px-4">Password</th>
                 <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
@@ -401,9 +401,6 @@ export default function CustomersPage() {
                     <td className="py-3.5 px-4">
                       <div className="font-mono font-bold text-slate-900 bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded inline-block text-xs">
                         {c.password}
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
-                        (1st 4 letters name + 1st 4 mobile)
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
