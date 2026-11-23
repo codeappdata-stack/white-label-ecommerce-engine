@@ -1543,76 +1543,82 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             </View>
 
             {/* Tab Navigation */}
-            <View style={styles.tabsBar}>
-              <TouchableOpacity
-                style={[styles.tabItem, activeTab === 'orders' && styles.tabItemActive]}
-                onPress={() => setActiveTab('orders')}
+            <View style={styles.tabsBarWrapper}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.tabsBar}
               >
-                <Text
-                  style={[
-                    styles.tabItemText,
-                    activeTab === 'orders' && { color: theme.primaryColor, fontWeight: '700' },
-                  ]}
+                <TouchableOpacity
+                  style={[styles.tabItem, activeTab === 'orders' && styles.tabItemActive]}
+                  onPress={() => setActiveTab('orders')}
                 >
-                  📦 Orders ({orders.length})
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.tabItemText,
+                      activeTab === 'orders' && { color: theme.primaryColor, fontWeight: '700' },
+                    ]}
+                  >
+                    📦 Orders ({orders.length})
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.tabItem, activeTab === 'products' && styles.tabItemActive]}
-                onPress={() => setActiveTab('products')}
-              >
-                <Text
-                  style={[
-                    styles.tabItemText,
-                    activeTab === 'products' && { color: theme.primaryColor, fontWeight: '700' },
-                  ]}
+                <TouchableOpacity
+                  style={[styles.tabItem, activeTab === 'products' && styles.tabItemActive]}
+                  onPress={() => setActiveTab('products')}
                 >
-                  🏷 Products ({products.length})
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.tabItemText,
+                      activeTab === 'products' && { color: theme.primaryColor, fontWeight: '700' },
+                    ]}
+                  >
+                    🏷 Products ({products.length})
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.tabItem, activeTab === 'categories' && styles.tabItemActive]}
-                onPress={() => setActiveTab('categories')}
-              >
-                <Text
-                  style={[
-                    styles.tabItemText,
-                    activeTab === 'categories' && { color: theme.primaryColor, fontWeight: '700' },
-                  ]}
+                <TouchableOpacity
+                  style={[styles.tabItem, activeTab === 'categories' && styles.tabItemActive]}
+                  onPress={() => setActiveTab('categories')}
                 >
-                  📁 Categories ({adminCategories.length})
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.tabItemText,
+                      activeTab === 'categories' && { color: theme.primaryColor, fontWeight: '700' },
+                    ]}
+                  >
+                    📁 Categories ({adminCategories.length})
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.tabItem, activeTab === 'customers' && styles.tabItemActive]}
-                onPress={() => setActiveTab('customers')}
-              >
-                <Text
-                  style={[
-                    styles.tabItemText,
-                    activeTab === 'customers' && { color: theme.primaryColor, fontWeight: '700' },
-                  ]}
+                <TouchableOpacity
+                  style={[styles.tabItem, activeTab === 'customers' && styles.tabItemActive]}
+                  onPress={() => setActiveTab('customers')}
                 >
-                  👥 Users {pendingCustomersCount > 0 ? `(${pendingCustomersCount} ⏳)` : `(${customers.length})`}
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.tabItemText,
+                      activeTab === 'customers' && { color: theme.primaryColor, fontWeight: '700' },
+                    ]}
+                  >
+                    👥 Users {pendingCustomersCount > 0 ? `(${pendingCustomersCount} ⏳)` : `(${customers.length})`}
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.tabItem, activeTab === 'settings' && styles.tabItemActive]}
-                onPress={() => setActiveTab('settings')}
-              >
-                <Text
-                  style={[
-                    styles.tabItemText,
-                    activeTab === 'settings' && { color: theme.primaryColor, fontWeight: '700' },
-                  ]}
+                <TouchableOpacity
+                  style={[styles.tabItem, activeTab === 'settings' && styles.tabItemActive]}
+                  onPress={() => setActiveTab('settings')}
                 >
-                  ⚙️ Setup
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.tabItemText,
+                      activeTab === 'settings' && { color: theme.primaryColor, fontWeight: '700' },
+                    ]}
+                  >
+                    ⚙️ Setup
+                  </Text>
+                </TouchableOpacity>
+              </ScrollView>
             </View>
 
             {/* TAB CONTENT: ORDERS */}
@@ -1889,6 +1895,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      style={[styles.productTopActionBtn, { backgroundColor: '#16a34a' }]}
+                      onPress={() => {
+                        setActiveTab('categories');
+                        setIsAddingCategory(true);
+                        setEditingCat(null);
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.productTopActionBtnText} numberOfLines={1}>
+                        ➕ Category
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
                       style={[styles.productTopActionBtn, { backgroundColor: theme.primaryColor }]}
                       onPress={() => {
                         setIsAddingProduct(!isAddingProduct);
@@ -1898,7 +1917,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       activeOpacity={0.8}
                     >
                       <Text style={styles.productTopActionBtnText} numberOfLines={1}>
-                        {isAddingProduct ? '✕ Close' : '+ Add'}
+                        {isAddingProduct ? '✕ Close' : '➕ Product'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -2223,6 +2242,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       />
 
                       <Text style={styles.inputMiniLabel}>Category * (Tap chip to select)</Text>
+                      {availableCategories.length === 0 && (
+                        <TouchableOpacity
+                          onPress={() => setIsAddingNewCatInline(true)}
+                          style={{
+                            backgroundColor: '#fef3c7',
+                            borderColor: '#f59e0b',
+                            borderWidth: 1,
+                            borderRadius: 8,
+                            padding: 10,
+                            marginBottom: 8,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <View style={{ flex: 1, marginRight: 8 }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400e' }}>
+                              ⚠️ No Categories in Catalog
+                            </Text>
+                            <Text style={{ fontSize: 11, color: '#b45309' }}>
+                              Tap here to create a new category
+                            </Text>
+                          </View>
+                          <View style={{ backgroundColor: '#16a34a', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>➕</Text>
+                            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Add Category</Text>
+                          </View>
+                        </TouchableOpacity>
+                      )}
                       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
                         {availableCategories.map((c) => (
                           <TouchableOpacity
@@ -2237,9 +2285,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         ))}
                         <TouchableOpacity
                           onPress={() => setIsAddingNewCatInline(!isAddingNewCatInline)}
-                          style={[styles.miniChip, { backgroundColor: '#f0fdf4', borderColor: '#86efac' }]}
+                          style={[
+                            styles.miniChip,
+                            {
+                              backgroundColor: '#f0fdf4',
+                              borderColor: '#16a34a',
+                              borderWidth: 1.5,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 3,
+                            },
+                          ]}
                         >
-                          <Text style={[styles.miniChipText, { color: '#16a34a' }]}>+ New Category</Text>
+                          <Text style={{ fontSize: 12, color: '#16a34a', fontWeight: '900' }}>➕</Text>
+                          <Text style={[styles.miniChipText, { color: '#16a34a', fontWeight: '800' }]}>Add New Category</Text>
                         </TouchableOpacity>
                       </ScrollView>
 
@@ -2494,6 +2553,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     />
 
                     <Text style={styles.inputMiniLabel}>Category * (Tap chip to select without typing)</Text>
+                    {availableCategories.length === 0 && (
+                      <TouchableOpacity
+                        onPress={() => setIsAddingNewCatInline(true)}
+                        style={{
+                          backgroundColor: '#fef3c7',
+                          borderColor: '#f59e0b',
+                          borderWidth: 1,
+                          borderRadius: 8,
+                          padding: 10,
+                          marginBottom: 8,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <View style={{ flex: 1, marginRight: 8 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400e' }}>
+                            ⚠️ No Categories in Catalog
+                          </Text>
+                          <Text style={{ fontSize: 11, color: '#b45309' }}>
+                            Tap here to create a new category
+                          </Text>
+                        </View>
+                        <View style={{ backgroundColor: '#16a34a', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>➕</Text>
+                          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Add Category</Text>
+                        </View>
+                      </TouchableOpacity>
+                    )}
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
                       {availableCategories.map((c) => (
                         <TouchableOpacity
@@ -2508,9 +2596,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       ))}
                       <TouchableOpacity
                         onPress={() => setIsAddingNewCatInline(!isAddingNewCatInline)}
-                        style={[styles.miniChip, { backgroundColor: '#f0fdf4', borderColor: '#86efac' }]}
+                        style={[
+                          styles.miniChip,
+                          {
+                            backgroundColor: '#f0fdf4',
+                            borderColor: '#16a34a',
+                            borderWidth: 1.5,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 3,
+                          },
+                        ]}
                       >
-                        <Text style={[styles.miniChipText, { color: '#16a34a' }]}>+ New Category</Text>
+                        <Text style={{ fontSize: 12, color: '#16a34a', fontWeight: '900' }}>➕</Text>
+                        <Text style={[styles.miniChipText, { color: '#16a34a', fontWeight: '800' }]}>Add New Category</Text>
                       </TouchableOpacity>
                     </ScrollView>
 
@@ -2842,14 +2941,27 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={styles.addProductBtn}
+                      style={[
+                        styles.addProductBtn,
+                        {
+                          backgroundColor: isAddingCategory ? '#ef4444' : '#16a34a',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 12,
+                        },
+                      ]}
                       onPress={() => {
                         setIsAddingCategory(!isAddingCategory);
                         setEditingCat(null);
                       }}
+                      activeOpacity={0.8}
                     >
+                      <Text style={{ fontSize: 13, color: '#ffffff', fontWeight: '900' }}>
+                        {isAddingCategory ? '✕' : '➕'}
+                      </Text>
                       <Text style={styles.addProductBtnText}>
-                        {isAddingCategory ? '✕ Close' : '+ Add'}
+                        {isAddingCategory ? 'Close' : 'Add Category'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -3153,21 +3265,42 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   contentContainerStyle={styles.catalogList}
                   ListEmptyComponent={
                     <View style={{ padding: 40, alignItems: 'center' }}>
-                      <Text style={{ fontSize: 36, marginBottom: 8 }}>📁</Text>
-                      <Text style={{ fontSize: 16, fontWeight: '700', color: '#334155', marginBottom: 4 }}>
+                      <Text style={{ fontSize: 40, marginBottom: 8 }}>📁</Text>
+                      <Text style={{ fontSize: 17, fontWeight: '800', color: '#1e293b', marginBottom: 4 }}>
                         No Categories Found
                       </Text>
-                      <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', marginBottom: 16 }}>
-                        You currently have no categories. Tap "+ Add" above to create your first category.
+                      <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', marginBottom: 18 }}>
+                        You currently have no categories in your store. Tap the green button below to create your first category.
                       </Text>
                       <TouchableOpacity
-                        style={[styles.addProductBtn, { alignSelf: 'center', paddingHorizontal: 16 }]}
+                        style={[
+                          styles.addProductBtn,
+                          {
+                            backgroundColor: '#16a34a',
+                            alignSelf: 'center',
+                            paddingHorizontal: 22,
+                            paddingVertical: 12,
+                            borderRadius: 12,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            shadowColor: '#16a34a',
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.3,
+                            shadowRadius: 6,
+                            elevation: 4,
+                          },
+                        ]}
                         onPress={() => {
                           setIsAddingCategory(true);
                           setEditingCat(null);
                         }}
+                        activeOpacity={0.85}
                       >
-                        <Text style={styles.addProductBtnText}>+ Add First Category</Text>
+                        <Text style={{ fontSize: 18, color: '#ffffff', fontWeight: '900' }}>➕</Text>
+                        <Text style={[styles.addProductBtnText, { fontSize: 14, fontWeight: '800' }]}>
+                          Create First Category
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   }
@@ -3244,6 +3377,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     );
                   }}
                 />
+                )}
+
+                {/* Floating Plus Action Button to Create Category */}
+                {!isAddingCategory && !editingCat && (
+                  <TouchableOpacity
+                    style={styles.categoryFab}
+                    onPress={() => {
+                      setIsAddingCategory(true);
+                      setEditingCat(null);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.categoryFabIcon}>➕</Text>
+                    <Text style={styles.categoryFabText}>New Category</Text>
+                  </TouchableOpacity>
                 )}
               </View>
             )}
@@ -3975,18 +4123,22 @@ const styles = StyleSheet.create({
   },
 
   // Tabs Bar
-  tabsBar: {
-    flexDirection: 'row',
+  tabsBarWrapper: {
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
   },
+  tabsBar: {
+    flexDirection: 'row',
+    paddingHorizontal: 4,
+  },
   tabItem: {
-    flex: 1,
+    paddingHorizontal: 12,
     paddingVertical: 12,
     alignItems: 'center',
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
+    minWidth: 70,
   },
   tabItemActive: {
     borderBottomColor: '#0f172a',
@@ -5100,5 +5252,33 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 6,
     backgroundColor: '#475569',
+  },
+  categoryFab: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    backgroundColor: '#16a34a',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 28,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 8,
+    zIndex: 99,
+  },
+  categoryFabIcon: {
+    fontSize: 16,
+    color: '#ffffff',
+    fontWeight: '900',
+    marginRight: 6,
+  },
+  categoryFabText: {
+    fontSize: 13,
+    color: '#ffffff',
+    fontWeight: '800',
   },
 });

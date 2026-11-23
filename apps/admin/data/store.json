@@ -3,7 +3,7 @@
     "brandName": "HG Store",
     "whatsappNumber": "917733004475",
     "primaryColor": "#c91f31",
-    "adminPassword": "admin123"
+    "adminPassword": "DINESH123"
   },
   "categories": [],
   "products": [],
@@ -20,7 +20,7 @@
       "subtotal": 6398.3,
       "gstTotal": 1151.7,
       "grandTotal": 7550,
-      "status": "pending",
+      "status": "cancelled",
       "itemsSummary": "H4PG - 4 WAY  DISTRIBUTION BOX (x10)",
       "items": [
         {
@@ -52,7 +52,7 @@
       "subtotal": 7000,
       "gstTotal": 0,
       "grandTotal": 7000,
-      "status": "pending",
+      "status": "cancelled",
       "itemsSummary": "INDO JB 2014 - SIZE - 200 x 140 x 95 (x10)",
       "items": [
         {
@@ -84,7 +84,7 @@
       "subtotal": 7428.8,
       "gstTotal": 0,
       "grandTotal": 7428.8,
-      "status": "pending",
+      "status": "cancelled",
       "itemsSummary": "2M MS BOX (x16), 3M MS BOX (x8), 4M MS BOX (x13), 6M MS BOX (x7), 8M MS BOX (x20), 12M MS BOX (x11), 16M MS BOX (x10), 18M MS BOX (x9)",
       "items": [
         {
@@ -207,7 +207,7 @@
       "subtotal": 5499.34,
       "gstTotal": 989.86,
       "grandTotal": 6489.2,
-      "status": "pending",
+      "status": "cancelled",
       "itemsSummary": "2M MS BOX (x31), 3M MS BOX (x12), 4M MS BOX (x20), 6M MS BOX (x2), 18M MS BOX (x20), 16M MS BOX (x3), 8M MS BOX (x3), 12M MS BOX (x4)",
       "items": [
         {
@@ -330,7 +330,7 @@
       "subtotal": 401.7,
       "gstTotal": 72.3,
       "grandTotal": 474,
-      "status": "pending",
+      "status": "delivered",
       "itemsSummary": "H2MB - 2M MS BOX (1MM) (x6)",
       "items": [
         {
@@ -362,7 +362,7 @@
       "subtotal": 237,
       "gstTotal": 0,
       "grandTotal": 237,
-      "status": "pending",
+      "status": "delivered",
       "itemsSummary": "H2MB - 2M MS BOX (1MM) (x6)",
       "items": [
         {
