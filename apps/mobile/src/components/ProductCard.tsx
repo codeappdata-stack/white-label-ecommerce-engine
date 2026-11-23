@@ -64,7 +64,7 @@ export const ProductCard = memo<ProductCardProps>(({
       </View>
 
       <View style={styles.content}>
-        {/* Top Badges Row: Product Code & Brand */}
+        {/* Top Badges Row: Product Code, Brand & Series */}
         <View style={styles.badgesRow}>
           <View style={styles.codeBadge}>
             <Text style={styles.codeBadgeText} maxFontSizeMultiplier={1.15}>{product.code}</Text>
@@ -72,6 +72,11 @@ export const ProductCard = memo<ProductCardProps>(({
           {product.brand ? (
             <View style={styles.brandBadge}>
               <Text style={styles.brandBadgeText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{product.brand}</Text>
+            </View>
+          ) : null}
+          {product.series ? (
+            <View style={styles.seriesBadge}>
+              <Text style={styles.seriesBadgeText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{product.series}</Text>
             </View>
           ) : null}
         </View>
@@ -235,6 +240,18 @@ const styles = StyleSheet.create({
   },
   brandBadgeText: {
     color: '#b91c1c',
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  seriesBadge: {
+    backgroundColor: '#fef3c7',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    flexShrink: 1,
+  },
+  seriesBadgeText: {
+    color: '#92400e',
     fontSize: 9.5,
     fontWeight: '700',
   },

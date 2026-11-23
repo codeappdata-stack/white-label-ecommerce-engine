@@ -56,6 +56,7 @@ import {
   MobileAdminBanner,
   getActiveApiUrl,
   setCustomApiUrl,
+  resetAdminPassword,
 } from '../services/admin';
 import { Product } from '@hg/core';
 
@@ -84,6 +85,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [authError, setAuthError] = useState<string>('');
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
 
+  // Forgot Passcode State
+  const [isForgotModalVisible, setIsForgotModalVisible] = useState<boolean>(false);
+  const [forgotRecoveryKey, setForgotRecoveryKey] = useState<string>('');
+  const [forgotNewPassword, setForgotNewPassword] = useState<string>('');
+  const [isResettingPass, setIsResettingPass] = useState<boolean>(false);
+
   // Active Tab
   const [activeTab, setActiveTab] = useState<AdminTab>('orders');
 
@@ -105,7 +112,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [newProdCode, setNewProdCode] = useState<string>('');
   const [newProdName, setNewProdName] = useState<string>('');
   const [newProdCategory, setNewProdCategory] = useState<string>('Metal Box');
-  const [newProdBrand, setNewProdBrand] = useState<string>('Havery Gold');
+  const [newProdBrand, setNewProdBrand] = useState<string>('HG STORE');
+  const [newProdSeries, setNewProdSeries] = useState<string>('');
   const [newProdColour, setNewProdColour] = useState<string>('');
   const [newProdPacking, setNewProdPacking] = useState<string>('');
   const [newProdListPrice, setNewProdListPrice] = useState<string>('');
@@ -157,6 +165,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [editName, setEditName] = useState<string>('');
   const [editCategory, setEditCategory] = useState<string>('');
   const [editBrand, setEditBrand] = useState<string>('');
+  const [editSeries, setEditSeries] = useState<string>('');
   const [editColour, setEditColour] = useState<string>('');
   const [editPacking, setEditPacking] = useState<string>('');
   const [editListPrice, setEditListPrice] = useState<string>('');
@@ -317,6 +326,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     setIsAuthenticated(false);
     setPasscode('');
     setAuthError('');
+  };
+
+  const handleResetPasswordMobile = async () => {
+    if (!forgotRecoveryKey.trim()) {
+      Alert.alert('Recovery Key Required', 'Please enter the Master Recovery Key (default: HG-RESET-2026).');
+      return;
+    }
+    if (!forgotNewPassword || forgotNewPassword.trim().length < 4) {
+      Alert.alert('Password Too Short', 'New password must be at least 4 characters.');
+      return;
+    }
+
+    setIsResettingPass(true);
+    try {
+      const res = await resetAdminPassword(forgotRecoveryKey.trim(), forgotNewPassword.trim());
+      if (res.success) {
+        Alert.alert('Passcode Reset Successful!', 'Your admin passcode has been updated. Please log in with your new passcode.');
+        setPasscode(forgotNewPassword.trim());
+        setIsForgotModalVisible(false);
+        setForgotRecoveryKey('');
+        setForgotNewPassword('');
+      } else {
+        Alert.alert('Reset Failed', res.error || 'Invalid Master Recovery Key.');
+      }
+    } catch {
+      Alert.alert('Error', 'Unable to connect to server to reset passcode.');
+    } finally {
+      setIsResettingPass(false);
+    }
   };
 
   // Status Update Handler
@@ -505,7 +543,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     setEditingProduct(p);
     setEditName(p.name);
     setEditCategory(p.categoryName || 'General');
-    setEditBrand((p as any).brand || 'Havery Gold');
+    setEditBrand((p as any).brand || 'HG STORE');
+    setEditSeries((p as any).series || '');
     setEditColour((p as any).colour || '');
     setEditPacking((p as any).packing || '');
     setEditListPrice(String(p.listPrice || ''));
@@ -1119,7 +1158,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         code: editingProduct.code,
         name: editName.trim(),
         categoryName: editCategory.trim() || 'General',
-        brand: editBrand.trim() || 'Havery Gold',
+        brand: editBrand.trim() || 'HG STORE',
+        series: editSeries.trim() || undefined,
         colour: editColour.trim(),
         packing: editPacking.trim(),
         listPrice: Number(editListPrice) || 0,
@@ -1156,7 +1196,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         code: newProdCode.trim().toUpperCase(),
         name: newProdName.trim(),
         categoryName: newProdCategory.trim(),
-        brand: newProdBrand.trim() || 'Havery Gold',
+        brand: newProdBrand.trim() || 'HG STORE',
+        series: newProdSeries.trim() || undefined,
         colour: newProdColour.trim(),
         packing: newProdPacking.trim(),
         listPrice: Number(newProdListPrice) || 0,
@@ -1172,7 +1213,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         setIsAddingProduct(false);
         setNewProdCode('');
         setNewProdName('');
-        setNewProdBrand('Havery Gold');
+        setNewProdBrand('HG STORE');
+        setNewProdSeries('');
         setNewProdColour('');
         setNewProdPacking('');
         setNewProdListPrice('');
@@ -1368,6 +1410,55 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   <Text style={styles.authLoginBtnText}>Unlock Admin Mode 🔓</Text>
                 )}
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{ paddingVertical: 8, marginBottom: 8 }}
+                onPress={() => setIsForgotModalVisible(!isForgotModalVisible)}
+              >
+                <Text style={{ fontSize: 12, color: '#38bdf8', fontWeight: '700', textAlign: 'center' }}>
+                  {isForgotModalVisible ? '✕ Cancel Passcode Reset' : '🔑 Forgot Passcode / Reset Key?'}
+                </Text>
+              </TouchableOpacity>
+
+              {isForgotModalVisible && (
+                <View style={{ width: '100%', backgroundColor: '#1e293b', borderRadius: 12, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: '#334155' }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#f8fafc', marginBottom: 6 }}>
+                    Master Key Passcode Reset
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#94a3b8', marginBottom: 10, lineHeight: 16 }}>
+                    Enter Master Recovery Key (Default: HG-RESET-2026) to set a new admin passcode:
+                  </Text>
+
+                  <TextInput
+                    style={[styles.authInput, { marginBottom: 10, backgroundColor: '#0f172a', color: '#ffffff', borderColor: '#475569' }]}
+                    placeholder="Master Recovery Key"
+                    placeholderTextColor="#64748b"
+                    secureTextEntry
+                    value={forgotRecoveryKey}
+                    onChangeText={setForgotRecoveryKey}
+                  />
+
+                  <TextInput
+                    style={[styles.authInput, { marginBottom: 12, backgroundColor: '#0f172a', color: '#ffffff', borderColor: '#475569' }]}
+                    placeholder="New Passcode (e.g. admin123)"
+                    placeholderTextColor="#64748b"
+                    value={forgotNewPassword}
+                    onChangeText={setForgotNewPassword}
+                  />
+
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#0284c7', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
+                    onPress={handleResetPasswordMobile}
+                    disabled={isResettingPass}
+                  >
+                    {isResettingPass ? (
+                      <ActivityIndicator color="#ffffff" />
+                    ) : (
+                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 13 }}>Set New Passcode Now</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
 
               <TouchableOpacity style={styles.authCloseBtn} onPress={onClose}>
                 <Text style={styles.authCloseBtnText}>← Return to Customer App</Text>
@@ -2158,10 +2249,18 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                     <TextInput
                       style={styles.formInput}
-                      placeholder="Brand (e.g. Havery Gold)"
+                      placeholder="Brand (e.g. HG STORE)"
                       placeholderTextColor="#94a3b8"
                       value={editBrand}
                       onChangeText={setEditBrand}
+                    />
+
+                    <TextInput
+                      style={styles.formInput}
+                      placeholder="Series (e.g. Premium Gold, 1.0 MM)"
+                      placeholderTextColor="#94a3b8"
+                      value={editSeries}
+                      onChangeText={setEditSeries}
                     />
 
                     <View style={styles.formRow}>
@@ -2397,10 +2496,18 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                     <TextInput
                       style={styles.formInput}
-                      placeholder="Brand (e.g. Havery Gold)"
+                      placeholder="Brand (e.g. HG STORE)"
                       placeholderTextColor="#94a3b8"
                       value={newProdBrand}
                       onChangeText={setNewProdBrand}
+                    />
+
+                    <TextInput
+                      style={styles.formInput}
+                      placeholder="Series (e.g. Premium Gold, 1.0 MM)"
+                      placeholderTextColor="#94a3b8"
+                      value={newProdSeries}
+                      onChangeText={setNewProdSeries}
                     />
 
                     <View style={styles.formRow}>

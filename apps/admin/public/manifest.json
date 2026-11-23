@@ -1,7 +1,7 @@
 {
-  "name": "Havery Gold Admin Portal",
-  "short_name": "HG Admin",
-  "description": "Store Management & Orders for Havery Gold",
+  "name": "HG Store Admin Portal",
+  "short_name": "HG Store",
+  "description": "Store Management & Orders for HG Store",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

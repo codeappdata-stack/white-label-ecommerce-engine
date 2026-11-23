@@ -25,7 +25,7 @@ interface TenantThemeContextType {
 
 const TenantThemeContext = createContext<TenantThemeContextType>({
   theme: defaultTheme,
-  brandName: 'Havery Gold',
+  brandName: 'HG Store',
   tagline: 'Electrical products store',
   whatsappNumber: '919876543210',
   currencySymbol: '₹',
@@ -49,7 +49,7 @@ export const TenantThemeProvider: React.FC<{
 
   const value: TenantThemeContextType = {
     theme: { ...defaultTheme, ...(config?.theme || {}) },
-    brandName: config?.brandName || 'Havery Gold',
+    brandName: config?.brandName || 'HG Store',
     tagline: config?.tagline || 'Electrical products store',
     whatsappNumber,
     currencySymbol: config?.store?.currencySymbol || '₹',

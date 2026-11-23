@@ -57,6 +57,19 @@ export async function verifyAdminAuth(passcode: string): Promise<boolean> {
   return passcode.trim() === 'admin123';
 }
 
+export async function resetAdminPassword(recoveryKey: string, newPassword: string): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch(`${getActiveApiUrl()}/api/auth/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recoveryKey, newPassword }),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Connection error' };
+  }
+}
+
 export async function fetchAdminOrders(): Promise<MobileStoreOrder[]> {
   const res = await fetch(`${getActiveApiUrl()}/api/orders`);
   if (!res.ok) throw new Error(`Failed to fetch orders: ${res.statusText}`);

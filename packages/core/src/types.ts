@@ -75,6 +75,7 @@ export interface Product {
   categoryId: string;
   categoryName?: string;
   brand?: string;
+  series?: string;
   colour?: string;
   packing?: string;
   name: string;

@@ -82,7 +82,7 @@ function ensureDataDir() {
 export const INITIAL_BANNERS: StoreBanner[] = [
   {
     id: 'banner-1',
-    title: 'Havery Gold Modular Range 2026',
+    title: 'HG Store Modular Range 2026',
     subtitle: 'Special Wholesale Margin: Flat 62% Off on Modular Switches & Metal Boxes',
     badge: '⚡ SPECIAL WHOLESALE OFFER',
     imageUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&auto=format&fit=crop&q=80',
@@ -103,7 +103,7 @@ const INITIAL_PRODUCTS: SeedProduct[] = [
     discountPct: 0,
     gstRate: 18,
     icon: '▧',
-    description: 'Havery Gold Metal Box 12 Module (12MM)',
+    description: 'HG Store Metal Box 12 Module (12MM)',
   },
 ];
 

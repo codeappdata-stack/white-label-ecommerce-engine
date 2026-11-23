@@ -149,7 +149,7 @@ export default function CustomersPage() {
 
   const handleSendWhatsAppCredentials = (c: StoreCustomer) => {
     const cleanPhone = c.phone.replace(/[^0-9]/g, '');
-    const msg = `Hello ${c.name},\nYour Havery Gold wholesale account has been APPROVED! 🎉\n\nLogin Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• Default Password: ${c.password}\n• GSTIN: ${c.gstin || 'Not provided'}\n\nYou can now log in to the Havery Gold app to view wholesale rates and place orders.`;
+    const msg = `Hello ${c.name},\nYour HG Store wholesale account has been APPROVED! 🎉\n\nLogin Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• Default Password: ${c.password}\n• GSTIN: ${c.gstin || 'Not provided'}\n\nYou can now log in to the HG Store app to view wholesale rates and place orders.`;
     window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 

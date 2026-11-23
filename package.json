@@ -12,8 +12,10 @@
     "seed": "tsx scripts/seed.ts",
     "tenant:create": "tsx scripts/create-tenant.ts",
     "tenant:verify": "tsx scripts/verify-tenant.ts",
+    "reset:password": "tsx scripts/reset-admin-password.ts",
+    "build:packages": "npm --workspace=@hg/core run build && npm --workspace=@hg/database run build",
     "dev:admin": "npm run dev --workspace=apps/admin",
-    "build:admin": "npm run build --workspace=apps/admin",
+    "build:admin": "npm run build:packages && npm run build --workspace=apps/admin",
     "start:admin": "npm run start --workspace=apps/admin",
     "dev:mobile": "npm run start --workspace=apps/mobile",
     "typecheck": "tsc -b"

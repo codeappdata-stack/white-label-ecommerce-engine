@@ -11,6 +11,8 @@ export default function ProductsManagementPage() {
   const [products, setProducts] = useState<SeedProduct[]>([]);
   const [categories, setCategories] = useState<SeedCategory[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedBrand, setSelectedBrand] = useState<string>('All');
+  const [selectedSeries, setSelectedSeries] = useState<string>('All');
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -19,8 +21,9 @@ export default function ProductsManagementPage() {
   const [editingCode, setEditingCode] = useState<string | null>(null);
   const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState('Premium Gold');
-  const [formBrand, setFormBrand] = useState('Havery Gold');
+  const [formCategory, setFormCategory] = useState('Metal Box');
+  const [formBrand, setFormBrand] = useState('HG STORE');
+  const [formSeries, setFormSeries] = useState('');
   const [formColour, setFormColour] = useState('');
   const [formPacking, setFormPacking] = useState('');
   const [formListPrice, setFormListPrice] = useState('850');
@@ -94,18 +97,47 @@ export default function ProductsManagementPage() {
     loadData();
   }, []);
 
+  // Hierarchy Level 2: Available Brands based on Selected Category
+  const availableBrands = useMemo(() => {
+    const brandSet = new Set<string>();
+    products.forEach((p) => {
+      const matchCat = selectedCategory === 'All' || p.categoryName === selectedCategory;
+      if (matchCat && p.brand && p.brand.trim()) {
+        brandSet.add(p.brand.trim());
+      }
+    });
+    return ['All', ...Array.from(brandSet)];
+  }, [products, selectedCategory]);
+
+  // Hierarchy Level 3: Available Series based on Selected Category + Brand
+  const availableSeries = useMemo(() => {
+    const seriesSet = new Set<string>();
+    products.forEach((p) => {
+      const matchCat = selectedCategory === 'All' || p.categoryName === selectedCategory;
+      const matchBrand = selectedBrand === 'All' || p.brand === selectedBrand;
+      if (matchCat && matchBrand && (p as any).series && (p as any).series.trim()) {
+        seriesSet.add((p as any).series.trim());
+      }
+    });
+    return ['All', ...Array.from(seriesSet)];
+  }, [products, selectedCategory, selectedBrand]);
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       const matchCat = selectedCategory === 'All' || p.categoryName === selectedCategory;
+      const matchBrand = selectedBrand === 'All' || p.brand === selectedBrand;
+      const matchSeries = selectedSeries === 'All' || (p as any).series === selectedSeries;
       const q = search.toLowerCase();
       const matchSearch =
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.code.toLowerCase().includes(q) ||
-        p.categoryName.toLowerCase().includes(q);
-      return matchCat && matchSearch;
+        p.categoryName.toLowerCase().includes(q) ||
+        (p.brand && p.brand.toLowerCase().includes(q)) ||
+        ((p as any).series && (p as any).series.toLowerCase().includes(q));
+      return matchCat && matchBrand && matchSeries && matchSearch;
     });
-  }, [products, selectedCategory, search]);
+  }, [products, selectedCategory, selectedBrand, selectedSeries, search]);
 
   const handleUpdateDiscount = async (code: string, newDiscount: number) => {
     const safeDisc = Math.max(0, Math.min(100, newDiscount));
@@ -258,7 +290,8 @@ export default function ProductsManagementPage() {
     const payload: SeedProduct = {
       code: formCode.trim().toUpperCase(),
       categoryName: formCategory,
-      brand: formBrand.trim() || 'Havery Gold',
+      brand: formBrand.trim() || 'HG STORE',
+      series: formSeries.trim() || undefined,
       colour: formColour.trim(),
       packing: formPacking.trim(),
       name: formName.trim(),
@@ -634,8 +667,9 @@ export default function ProductsManagementPage() {
     setEditingCode(null);
     setFormCode('');
     setFormName('');
-    setFormCategory(categories[0]?.name || 'Premium Gold');
-    setFormBrand('Havery Gold');
+    setFormCategory(categories[0]?.name || 'Metal Box');
+    setFormBrand(brands[0]?.name || 'HG STORE');
+    setFormSeries('');
     setFormColour('');
     setFormPacking('');
     setFormListPrice('850');
@@ -651,7 +685,8 @@ export default function ProductsManagementPage() {
     setFormCode(prod.code);
     setFormName(prod.name);
     setFormCategory(prod.categoryName);
-    setFormBrand((prod as any).brand || 'Havery Gold');
+    setFormBrand((prod as any).brand || 'HG STORE');
+    setFormSeries((prod as any).series || '');
     setFormColour((prod as any).colour || '');
     setFormPacking((prod as any).packing || '');
     setFormListPrice(prod.listPrice.toString());
@@ -743,20 +778,75 @@ export default function ProductsManagementPage() {
         ))}
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="w-full sm:w-96 relative">
+      {/* Search & Hierarchy Filter Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="w-full md:w-80 relative">
           <input
             type="text"
             aria-label="Search catalog by product code or name"
-            placeholder="Search by code (e.g. H2MB12MM) or name..."
+            placeholder="Search code, name, series..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full px-3.5 py-2 pl-9 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:bg-white focus:border-red-500 transition"
           />
           <span className="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
         </div>
-        <div className="text-xs text-slate-500 font-medium">
+
+        {/* 2nd Brand & 3rd Series Hierarchy Controls */}
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          {/* Brand Selector */}
+          <div className="flex items-center space-x-1.5">
+            <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">2nd Brand:</span>
+            <select
+              value={selectedBrand}
+              onChange={(e) => {
+                setSelectedBrand(e.target.value);
+                setSelectedSeries('All');
+              }}
+              className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-red-500"
+            >
+              <option value="All">✦ All Brands</option>
+              {availableBrands.filter((b) => b !== 'All').map((b) => (
+                <option key={b} value={b}>
+                  🏷️ {b}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Series Selector */}
+          <div className="flex items-center space-x-1.5">
+            <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">3rd Series:</span>
+            <select
+              value={selectedSeries}
+              onChange={(e) => setSelectedSeries(e.target.value)}
+              className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-red-500"
+            >
+              <option value="All">✦ All Series ({availableSeries.length - 1})</option>
+              {availableSeries.filter((s) => s !== 'All').map((s) => (
+                <option key={s} value={s}>
+                  ✨ {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(selectedCategory !== 'All' || selectedBrand !== 'All' || selectedSeries !== 'All' || search) && (
+            <button
+              onClick={() => {
+                setSelectedCategory('All');
+                setSelectedBrand('All');
+                setSelectedSeries('All');
+                setSearch('');
+              }}
+              className="text-xs text-red-600 hover:text-red-800 font-bold underline px-1 cursor-pointer"
+            >
+              ✕ Reset
+            </button>
+          )}
+        </div>
+
+        <div className="text-xs text-slate-500 font-medium whitespace-nowrap">
           Showing <strong>{filteredProducts.length}</strong> of {products.length} products
         </div>
       </div>
@@ -865,7 +955,8 @@ export default function ProductsManagementPage() {
                         <div className="font-bold text-slate-900">{p.name}</div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">{p.categoryName}</span>
-                          {(p as any).brand && <span className="text-[10px] bg-red-50 text-red-700 px-1.5 py-0.5 rounded font-bold">{(p as any).brand}</span>}
+                          {(p as any).brand && <span className="text-[10px] bg-red-50 text-red-700 px-1.5 py-0.5 rounded font-bold">🏷️ {(p as any).brand}</span>}
+                          {(p as any).series && <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-bold">✨ {(p as any).series}</span>}
                           {(p as any).colour && <span className="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-medium">🎨 {(p as any).colour}</span>}
                           {(p as any).packing && <span className="text-[10px] bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded font-medium">📦 {(p as any).packing}</span>}
                         </div>
@@ -1202,7 +1293,7 @@ export default function ProductsManagementPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Brand *</label>
                   <select
@@ -1224,6 +1315,19 @@ export default function ProductsManagementPage() {
                     <option value="__add_new__">+ Add New Brand...</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Series</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Premium Gold, 1.0 MM"
+                    value={formSeries}
+                    onChange={(e) => setFormSeries(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Colour</label>
                   <input

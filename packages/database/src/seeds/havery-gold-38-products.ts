@@ -10,6 +10,7 @@ export interface SeedProduct {
   code: string;
   categoryName: string;
   brand?: string;
+  series?: string;
   name: string;
   colour?: string;
   packing?: string;

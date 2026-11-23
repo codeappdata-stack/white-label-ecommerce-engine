@@ -1,6 +1,6 @@
 {
   "settings": {
-    "brandName": "Havery Gold",
+    "brandName": "HG Store",
     "whatsappNumber": "917733004475",
     "primaryColor": "#c91f31",
     "adminPassword": "admin123"
@@ -51,12 +51,14 @@
       "discountPct": 0,
       "gstRate": 18,
       "icon": "▧",
-      "description": "Havery Gold Metal Box 12 Module (12MM)"
+      "description": "HG Store Metal Box 12 Module (12MM)",
+      "brand": "HG STORE",
+      "series": "Modular Series"
     },
     {
       "code": "H2MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H2MB - 2M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "60",
@@ -65,12 +67,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H3MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H3MB - 3M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "48",
@@ -79,12 +82,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H4MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H4MB - 4M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "36",
@@ -93,12 +97,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H6MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H6MB - 6M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "24",
@@ -107,12 +112,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H8MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H8MB - 8M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "20",
@@ -121,12 +127,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H8MBSQ",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H8MB - 8M MS BOX SQ (1MM)",
       "colour": "White / Gold",
       "packing": "20",
@@ -135,12 +142,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H12MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H12MB - 12M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "14",
@@ -149,12 +157,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H16MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H16MB - 16M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "14",
@@ -163,12 +172,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H18MB",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H18MB - 18M MS BOX (1MM)",
       "colour": "White / Gold",
       "packing": "10",
@@ -177,12 +187,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1MM METAL BOX"
+      "description": "1MM METAL BOX",
+      "series": "1.0 MM Standard"
     },
     {
       "code": "H2MB12",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H2MB - 2M MS BOX (1.2 MM)",
       "colour": "White / Gold",
       "packing": "60",
@@ -191,12 +202,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1.2 MM METAL BOX"
+      "description": "1.2 MM METAL BOX",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H3MB12",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H3MB - 3M MS BOX (1.2 MM)",
       "colour": "White / Gold",
       "packing": "48",
@@ -205,12 +217,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1.2 MM METAL BOX"
+      "description": "1.2 MM METAL BOX",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H4MB12",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H4MB - 4M MS BOX (1.2 MM)",
       "colour": "White / Gold",
       "packing": "36",
@@ -219,12 +232,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1.2 MM METAL BOX"
+      "description": "1.2 MM METAL BOX",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H6MB12",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H6MB - 6M MS BOX (1.2 MM)",
       "colour": "White / Gold",
       "packing": "24",
@@ -233,12 +247,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1.2 MM METAL BOX"
+      "description": "1.2 MM METAL BOX",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H8MB12",
       "categoryName": "METAL BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H8MB - 8M MS BOX (1.2 MM)",
       "colour": "White / Gold",
       "packing": "20",
@@ -247,12 +262,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "1.2 MM METAL BOX"
+      "description": "1.2 MM METAL BOX",
+      "series": "1.2 MM Heavy"
     },
     {
       "code": "H4PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H4PG - 4 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -261,12 +277,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H6PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H6PG - 6 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -275,12 +292,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H8PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H8PG - 8 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -289,12 +307,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H10PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H10PG - 10 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -303,12 +322,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H12PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H12PG - 12 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -317,12 +337,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H16PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H16PG - 16 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -331,12 +352,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H18PG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H18PG - 18 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -345,12 +367,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Premium Gold"
     },
     {
       "code": "H4RG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H4RG - 4 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -359,12 +382,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H6RG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H6RG - 6 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -373,12 +397,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H8RG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H8RG - 8 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -387,12 +412,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H10RG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H10RG - 10 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -401,12 +427,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H12RG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H12RG - 12 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -415,12 +442,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H16RG",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H16RG - 16 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -429,12 +457,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Royal Gold"
     },
     {
       "code": "H4DLX",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H4DLX - 4 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -443,12 +472,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H6DLX",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H6DLX - 6 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -457,12 +487,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H8DLX",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H8DLX - 8 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -471,12 +502,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H10DLX",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H10DLX - 10 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -485,12 +517,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H12DLX",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H12DLX - 12 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -499,12 +532,13 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "H16DLX",
       "categoryName": "DISTRIBUTION BOX",
-      "brand": "HAVERY GOLD",
+      "brand": "HG STORE",
       "name": "H16DLX - 16 WAY  DISTRIBUTION BOX",
       "colour": "White / Gold",
       "packing": "1",
@@ -513,7 +547,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Deluxe Gold"
     },
     {
       "code": "JB10070",
@@ -527,7 +562,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "2 LID JUNCTION BOX"
+      "description": "2 LID JUNCTION BOX",
+      "series": "Two Door Enclosure"
     },
     {
       "code": "JB1414",
@@ -541,7 +577,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB1510",
@@ -555,7 +592,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "IP65 Weatherproof"
     },
     {
       "code": "JB2014",
@@ -569,7 +607,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "JUNCTION BOX"
+      "description": "JUNCTION BOX",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB2522",
@@ -583,7 +622,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": "JUNCTION BOX"
+      "description": "JUNCTION BOX",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB2822",
@@ -597,7 +637,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB3020",
@@ -611,7 +652,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB3041",
@@ -625,7 +667,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB3525",
@@ -639,7 +682,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB3727",
@@ -653,7 +697,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB3923",
@@ -667,7 +712,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB4030",
@@ -681,7 +727,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB4537",
@@ -695,7 +742,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB5345",
@@ -709,7 +757,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB5728",
@@ -723,7 +772,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB7450",
@@ -737,7 +787,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB8135",
@@ -751,7 +802,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Standard Enclosure"
     },
     {
       "code": "JB9045",
@@ -765,7 +817,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Two Door Enclosure"
     },
     {
       "code": "MB10070",
@@ -779,7 +832,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB2522",
@@ -793,7 +847,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB2822",
@@ -807,7 +862,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB3525",
@@ -821,7 +877,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB3727",
@@ -835,7 +892,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB4030",
@@ -849,7 +907,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB4537",
@@ -863,7 +922,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB5345",
@@ -877,7 +937,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB5728",
@@ -891,7 +952,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB7450",
@@ -905,7 +967,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Single Door Enclosure"
     },
     {
       "code": "MB8135",
@@ -919,7 +982,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Two Door Enclosure"
     },
     {
       "code": "MB8535",
@@ -933,7 +997,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Two Door Enclosure"
     },
     {
       "code": "MB9045",
@@ -947,7 +1012,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Two Door Enclosure"
     },
     {
       "code": "MB40302G",
@@ -961,7 +1027,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Double Glass Window"
     },
     {
       "code": "2M",
@@ -975,7 +1042,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "3M",
@@ -989,7 +1057,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "4M",
@@ -1003,7 +1072,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "6M",
@@ -1017,7 +1087,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "8M",
@@ -1031,7 +1102,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "12M",
@@ -1045,7 +1117,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "16M",
@@ -1059,7 +1132,8 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     },
     {
       "code": "18M",
@@ -1073,10 +1147,75 @@
       "gstRate": 18,
       "icon": "▣",
       "images": [],
-      "description": ""
+      "description": "",
+      "series": "Anchor Standard"
     }
   ],
   "orders": [
+    {
+      "id": "ord-1795457107585",
+      "orderNumber": "HA-107662",
+      "customerCode": "HG-CUST-1001",
+      "billingMode": "with_bill",
+      "customerName": "Dinesh Kumar",
+      "customerPhone": "9449127324",
+      "customerAddress": "Address not provided (admin will contact directly)",
+      "customerGstin": "29AAACG1234A1Z5",
+      "subtotal": 401.7,
+      "gstTotal": 72.3,
+      "grandTotal": 474,
+      "status": "pending",
+      "itemsSummary": "H2MB - 2M MS BOX (1MM) (x6)",
+      "items": [
+        {
+          "productId": "prod-h2mb",
+          "productCode": "H2MB",
+          "productName": "H2MB - 2M MS BOX (1MM)",
+          "categoryName": "METAL BOX",
+          "quantity": 6,
+          "listPrice": 79,
+          "discountPct": 0,
+          "netPrice": 66.95,
+          "gstRate": 18,
+          "gstAmount": 12.05,
+          "finalPrice": 79
+        }
+      ],
+      "notes": "",
+      "createdAt": "2026-11-23T18:05:07.585Z"
+    },
+    {
+      "id": "ord-1795457054544",
+      "orderNumber": "HA-054599",
+      "customerCode": "HG-CUST-1001",
+      "billingMode": "without_bill",
+      "customerName": "Dinesh Kumar",
+      "customerPhone": "9449127324",
+      "customerAddress": "Address not provided (admin will contact directly)",
+      "customerGstin": "29AAACG1234A1Z5",
+      "subtotal": 237,
+      "gstTotal": 0,
+      "grandTotal": 237,
+      "status": "pending",
+      "itemsSummary": "H2MB - 2M MS BOX (1MM) (x6)",
+      "items": [
+        {
+          "productId": "prod-h2mb",
+          "productCode": "H2MB",
+          "productName": "H2MB - 2M MS BOX (1MM)",
+          "categoryName": "METAL BOX",
+          "quantity": 6,
+          "listPrice": 79,
+          "discountPct": 50,
+          "netPrice": 39.5,
+          "gstRate": 0,
+          "gstAmount": 0,
+          "finalPrice": 39.5
+        }
+      ],
+      "notes": "",
+      "createdAt": "2026-11-23T18:04:14.544Z"
+    },
     {
       "id": "ord-1795009567875",
       "orderNumber": "HA-567975",
@@ -3901,8 +4040,8 @@
   ],
   "brands": [
     {
-      "name": "Havery Gold",
-      "slug": "havery-gold",
+      "name": "HG Store",
+      "slug": "hg-store",
       "icon": "▣",
       "sortOrder": 1
     },

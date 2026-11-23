@@ -269,7 +269,7 @@ export default function AdminDashboardPage() {
                   {banner.badge}
                 </span>
               )}
-              <h3 className="font-extrabold text-base">{banner?.title || 'Havery Gold Modular Range 2026'}</h3>
+              <h3 className="font-extrabold text-base">{banner?.title || 'HG Store Modular Range 2026'}</h3>
               <p className="text-xs text-white/90 mt-0.5">
                 {banner?.subtitle || 'Special Wholesale Margin: Flat 62% Off on Modular Switches & Metal Boxes'}
               </p>
@@ -304,7 +304,7 @@ export default function AdminDashboardPage() {
                   required
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="e.g. Havery Gold Modular Range 2026"
+                  placeholder="e.g. HG Store Modular Range 2026"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
                 />
               </div>

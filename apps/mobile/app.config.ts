@@ -9,8 +9,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   let tenant = {
     id: 'havery-gold',
-    brandName: 'Havery Gold',
-    androidPackageId: 'com.haverygold.app',
+    brandName: 'HG Store',
+    androidPackageId: 'com.hgstore.app',
     version: '1.0.0',
     buildNumber: 1,
     theme: {

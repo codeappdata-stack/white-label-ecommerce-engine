@@ -97,6 +97,65 @@ HG/
 
 ---
 
+## 🛍️ 4-Level Catalog Hierarchy & Navigation
+
+The platform organizes products using a structured 4-level drill-down:
+```text
+Level 1: Category   ──▶  [Distribution Box, Metal Box, Indo Junction Box, Indo Meter Box, Switch & Accessories]
+      │
+Level 2: Brand      ──▶  [HG STORE, ANCHOR, LEGRAND, SCHNEIDER, ...]
+      │
+Level 3: Series     ──▶  [Premium Gold, Royal Gold, Deluxe Gold, Modular Series, ...]
+      │
+Level 4: Product    ──▶  [Individual SKUs with real-time pricing, packing, discounts, & GST]
+```
+- **Mobile Customer Catalog**: Interactive cascading chips allow seamless switching between categories, brands, and sub-series without blank states.
+- **Admin Management & Bulk Import**: Full CRUD support with brand/series filtering and bulk Excel/CSV import/export supporting the `Series` column.
+
+---
+
+## 🔑 Admin Password Recovery & Reset
+
+If the administrator forgets their portal or mobile passcode, two instant recovery options are built-in:
+
+### Method 1: Self-Service via Web / Mobile UI
+1. Click **"Forgot Passcode / Need to Reset?"** on the Admin login screen (Web) or in the Mobile Admin panel.
+2. Enter the **Master Recovery Key**: `HG-RESET-2026` *(configurable in `.env` via `ADMIN_RECOVERY_KEY`)*.
+3. Type the new desired passcode (e.g. `admin123`) and confirm. The password updates immediately in the live store.
+
+### Method 2: Terminal CLI Reset
+Run the root CLI command from your server or development environment:
+```bash
+# Reset to default 'admin123'
+npm run reset:password
+
+# Or specify a custom password:
+npm run reset:password mySecurePass2026
+```
+
+---
+
+## 🖨️ A4/A6 Estimate & Tax Invoice PDF Engine
+
+Built-in high-density invoice generation engineered specifically for laser and thermal printers:
+- **Paper**: A4 (210 x 297 mm) with print content centered exactly over physical A6 (105 x 148 mm) slips.
+- **Dual Document Modes**:
+  - **Estimate**: Clean quotation format without GST/HSN clutter.
+  - **Tax Invoice**: Official billing with GSTIN, HSN codes, and CGST/SGST/IGST breakdown.
+- **High Density Layout**: Compact row calculation accommodates 22–28 line items per page.
+- **Multi-page Continuation**: Dynamic "Copy 1 of N", continuous serial numbers, and footer summaries on the final sheet.
+
+---
+
+## 📱 Cross-Device Android & iOS Layout Engine
+
+Optimized for 100% compatibility across all Android screen sizes and densities (entry-level 360px phones to large 10" POS tablets):
+- **Dynamic Responsive Grid**: Automatic column scaling based on screen width.
+- **Safe Area Insets**: Edge-to-edge support with safe padding for punch-hole cameras, water-drop notches, and gesture navigation bars.
+- **Accessibility Font Clamping**: `maxFontSizeMultiplier` prevents text overflow or truncation when system accessibility zoom is enabled.
+
+---
+
 ## ⚡ Quickstart
 
 ### 1. Install Dependencies

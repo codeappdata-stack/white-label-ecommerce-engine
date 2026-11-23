@@ -2,7 +2,7 @@ import { TenantConfig } from '@hg/core';
 
 export const tenantConfig: TenantConfig = {
   id: 'havery-gold',
-  brandName: 'Havery Gold',
+  brandName: 'HG Store',
   tagline: 'Electrical products store',
   androidPackageId: 'com.haverygold.app',
   version: '1.0.0',
@@ -23,10 +23,10 @@ export const tenantConfig: TenantConfig = {
 
   contact: {
     whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919876543210',
-    whatsappGreeting: 'Hello Havery Gold team! I would like to place an order from your app catalog:',
+    whatsappGreeting: 'Hello HG Store team! I would like to place an order from your app catalog:',
     supportPhone: '+91 98765 43210',
-    supportEmail: 'orders@haverygold.com',
-    storeAddress: 'Havery Gold Electricals, Delhi, India',
+    supportEmail: 'orders@hgstore.com',
+    storeAddress: 'HG Store Electricals, Delhi, India',
   },
 
   supabase: {

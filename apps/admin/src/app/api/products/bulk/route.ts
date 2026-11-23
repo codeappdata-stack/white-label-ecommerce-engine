@@ -16,7 +16,8 @@ export async function OPTIONS() {
 const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'Metal Box',
-    'Brand': 'Havery Gold',
+    'Brand': 'HG STORE',
+    'Series': 'Modular Series',
     'Product Code': 'H2MB12MM',
     'Product Name': '12 Module (12MM)',
     'Colour': 'Silver GI',
@@ -26,11 +27,12 @@ const TEMPLATE_SAMPLE_DATA = [
     'Without Bill Discount %': 0,
     'GST %': 18,
     'Photo URL': '',
-    'Description': 'Havery Gold Metal Box 12 Module (12MM)',
+    'Description': 'HG Store Metal Box 12 Module (12MM)',
   },
   {
-    'Category': 'Premium Gold',
-    'Brand': 'Havery Gold',
+    'Category': 'Distribution Box',
+    'Brand': 'HG STORE',
+    'Series': 'Premium Gold',
     'Product Code': 'H4PG',
     'Product Name': '4 Way Distribution Board',
     'Colour': 'White / Gold',
@@ -40,11 +42,12 @@ const TEMPLATE_SAMPLE_DATA = [
     'Without Bill Discount %': 15,
     'GST %': 18,
     'Photo URL': 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=600&q=80',
-    'Description': 'Havery Gold Premium Gold 4 Way Distribution Board',
+    'Description': 'HG Store Premium Gold 4 Way Distribution Board',
   },
   {
-    'Category': 'Deluxe Gold',
-    'Brand': 'Havery Gold',
+    'Category': 'Distribution Box',
+    'Brand': 'HG STORE',
+    'Series': 'Deluxe Gold',
     'Product Code': 'H6DLX',
     'Product Name': '6 Way Distribution Board',
     'Colour': 'White / Gold',
@@ -54,11 +57,12 @@ const TEMPLATE_SAMPLE_DATA = [
     'Without Bill Discount %': 15,
     'GST %': 18,
     'Photo URL': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&q=80',
-    'Description': 'Havery Gold Deluxe Gold 6 Way Distribution Board',
+    'Description': 'HG Store Deluxe Gold 6 Way Distribution Board',
   },
   {
     'Category': 'CONA',
     'Brand': 'CONA',
+    'Series': 'Modular Switches',
     'Product Code': 'CONA-SW-6A',
     'Product Name': '6A 1 Way Modular Switch',
     'Colour': 'Glossy White',
@@ -73,6 +77,7 @@ const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'HI-FI',
     'Brand': 'HI-FI',
+    'Series': 'Modular Sockets',
     'Product Code': 'HIFI-SC-16A',
     'Product Name': '16A Heavy Socket with Shutter',
     'Colour': 'Pure White',
@@ -130,7 +135,15 @@ function parseProductRow(row: any): SeedProduct | null {
     row['Brand Name'] ||
     row['brand'] ||
     row['brand_name'] ||
-    (categoryName === 'CONA' ? 'CONA' : categoryName === 'HI-FI' ? 'HI-FI' : 'Havery Gold')
+    (categoryName === 'CONA' ? 'CONA' : categoryName === 'HI-FI' ? 'HI-FI' : 'HG STORE')
+  ).toString().trim();
+
+  const series = (
+    row['Series'] ||
+    row['Series Name'] ||
+    row['series'] ||
+    row['series_name'] ||
+    ''
   ).toString().trim();
 
   const colour = (
@@ -179,6 +192,7 @@ function parseProductRow(row: any): SeedProduct | null {
     code,
     categoryName,
     brand,
+    series: series || undefined,
     name,
     colour,
     packing,
@@ -203,18 +217,19 @@ export async function GET(req: Request) {
 
     let exportRows: any[] = [];
     let sheetName = 'Products Template';
-    let filePrefix = 'havery_gold_products_template';
+    let filePrefix = 'hg_store_products_template';
 
     if (action === 'export') {
       const store = getStore();
       sheetName = 'Product Catalog';
       const today = new Date().toISOString().slice(0, 10);
-      filePrefix = `havery_gold_products_catalog_${today}`;
+      filePrefix = `hg_store_products_catalog_${today}`;
 
       if (store.products && store.products.length > 0) {
         exportRows = store.products.map((p) => ({
           'Category': p.categoryName || 'General',
-          'Brand': p.brand || 'Havery Gold',
+          'Brand': p.brand || 'HG STORE',
+          'Series': (p as any).series || '',
           'Product Code': p.code,
           'Product Name': p.name,
           'Colour': (p as any).colour || '',
