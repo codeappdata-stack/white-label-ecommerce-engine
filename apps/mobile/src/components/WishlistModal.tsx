@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Product, BillingMode, calculateItemPricing, formatCurrency } from '@hg/core';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface WishlistModalProps {
   visible: boolean;
@@ -33,6 +34,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
   onAddAllToCart,
 }) => {
   const { theme, currencySymbol } = useTenantTheme();
+  const insets = useSafeAreaInsets();
   const isWithBill = billingMode === 'with_bill';
 
   return (
@@ -160,7 +162,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
 
           {/* Footer Actions */}
           {wishlistProducts.length > 0 && (
-            <View style={[styles.footer, { borderTopColor: theme.borderColor }]}>
+            <View style={[styles.footer, { borderTopColor: theme.borderColor, paddingBottom: Math.max(insets.bottom + 12, 18) }]}>
               <TouchableOpacity
                 style={[styles.addAllBtn, { backgroundColor: isWithBill ? theme.primaryColor : '#0f766e' }]}
                 onPress={() => {
@@ -192,6 +194,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '85%',
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

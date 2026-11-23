@@ -14,6 +14,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   loginCustomer,
   registerCustomer,
@@ -32,6 +33,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
   onLoginSuccess,
 }) => {
   const { theme, brandName } = useTenantTheme();
+  const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
 
@@ -131,7 +133,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 20) }]}>
           <View>
             <Text style={styles.brandTitle}>{brandName.toUpperCase()}</Text>
             <Text style={styles.headerSubtitle}>Customer Wholesale Portal</Text>
@@ -144,7 +146,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
         {/* Success Modal when registered */}
         {regSuccessInfo ? (
           <ScrollView
-            contentContainerStyle={styles.successContainer}
+            contentContainerStyle={[styles.successContainer, { paddingBottom: Math.max(insets.bottom + 24, 40) }]}
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.successIconBox}>
@@ -172,7 +174,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
             <View style={styles.pendingNoticeBox}>
               <Text style={styles.pendingNoticeTitle}>⏳ Awaiting Admin Approval</Text>
               <Text style={styles.pendingNoticeText}>
-                Havery Gold Admin will review your GSTIN details and approve your account. Once
+                {brandName} Admin will review your GSTIN details and approve your account. Once
                 approved, you can immediately log in with the above password to place orders and
                 download GST invoices.
               </Text>
@@ -192,7 +194,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
           </ScrollView>
         ) : (
           <ScrollView
-            contentContainerStyle={styles.contentContainer}
+            contentContainerStyle={[styles.contentContainer, { paddingBottom: Math.max(insets.bottom + 24, 40) }]}
             keyboardShouldPersistTaps="handled"
           >
             {/* Tabs */}
@@ -372,6 +374,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

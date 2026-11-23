@@ -28,6 +28,7 @@ import { generateAndShareOrderPdf } from '../services/pdf';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
 
 import { CustomerProfile } from '../services/customerAuth';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface CartQuantityStepperProps {
   quantity: number;
@@ -150,6 +151,7 @@ export const CartModal: React.FC<CartModalProps> = ({
   onRequestLogin,
 }) => {
   const { theme, brandName, whatsappNumber, currencySymbol } = useTenantTheme();
+  const insets = useSafeAreaInsets();
 
   // Synchronize cart billing mode with global selection
   const [cartBillingMode, setCartBillingMode] = useState<BillingMode>(globalBillingMode);
@@ -667,7 +669,7 @@ export const CartModal: React.FC<CartModalProps> = ({
 
           {/* Footer Actions */}
           {cart.length > 0 && (
-            <View style={[styles.footer, { borderTopColor: theme.borderColor }]}>
+            <View style={[styles.footer, { borderTopColor: theme.borderColor, paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
               {!loggedCustomer || loggedCustomer.status !== 'approved' ? (
                 <TouchableOpacity
                   style={[
@@ -741,6 +743,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '92%',
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

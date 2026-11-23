@@ -23,6 +23,7 @@ import * as Sharing from 'expo-sharing';
 import { formatCurrency } from '@hg/core';
 import { generateAndShareOrderPdf } from '../services/pdf';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   verifyAdminAuth,
   fetchAdminOrders,
@@ -78,6 +79,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   onRefreshProducts,
 }) => {
   const { theme, brandName } = useTenantTheme();
+  const insets = useSafeAreaInsets();
 
   // Auth State
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -1406,7 +1408,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       >
         {/* Passcode Unlock Barrier */}
         {!isAuthenticated ? (
-          <View style={styles.authContainer}>
+          <ScrollView
+            style={styles.authScrollView}
+            contentContainerStyle={[
+              styles.authContainer,
+              {
+                paddingTop: Math.max(insets.top + 20, 36),
+                paddingBottom: Math.max(insets.bottom + 24, 36),
+              },
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.authCard}>
               <View style={[styles.authIconCircle, { backgroundColor: theme.primaryColor }]}>
                 <Text style={styles.authIconText}>👑</Text>
@@ -1496,12 +1508,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <Text style={styles.authCloseBtnText}>← Return to Customer App</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         ) : (
           /* Main Admin Control Center */
           <View style={styles.adminMain}>
             {/* Top Bar */}
-            <View style={[styles.topBar, { borderBottomColor: theme.borderColor }]}>
+            <View style={[styles.topBar, { borderBottomColor: theme.borderColor, paddingTop: Math.max(insets.top + 8, 16) }]}>
               <View style={styles.topBarTitleRow}>
                 <View style={[styles.adminBadge, { backgroundColor: theme.primaryColor }]}>
                   <Text style={styles.adminBadgeText}>ADMIN</Text>
@@ -3382,7 +3394,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 {/* Floating Plus Action Button to Create Category */}
                 {!isAddingCategory && !editingCat && (
                   <TouchableOpacity
-                    style={styles.categoryFab}
+                    style={[styles.categoryFab, { bottom: Math.max(insets.bottom + 20, 24) }]}
                     onPress={() => {
                       setIsAddingCategory(true);
                       setEditingCat(null);
@@ -3925,15 +3937,21 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+    maxWidth: 900,
+    width: '100%',
+    alignSelf: 'center',
   },
   // Auth Screen
-  authContainer: {
+  authScrollView: {
     flex: 1,
+    backgroundColor: '#0f172a',
+  },
+  authContainer: {
+    flexGrow: 1,
     backgroundColor: '#0f172a',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ? StatusBar.currentHeight + 10 : 24) : 20,
   },
   authCard: {
     width: '100%',

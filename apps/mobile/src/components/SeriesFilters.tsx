@@ -96,6 +96,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1.5,
+    marginRight: 8,
   },
   chipText: {
     fontSize: 12,

@@ -17,6 +17,7 @@ import { CustomerProfile, clearCustomerSession, fetchCustomerOrders } from '../s
 import { generateAndShareOrderPdf } from '../services/pdf';
 import { useTenantTheme } from '../theme/TenantThemeProvider';
 import { formatCurrency } from '@hg/core';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface CustomerProfileModalProps {
   visible: boolean;
@@ -32,6 +33,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   onLogout,
 }) => {
   const { theme, brandName, currencySymbol, whatsappNumber } = useTenantTheme();
+  const insets = useSafeAreaInsets();
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -154,7 +156,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: '#f8fafc' }]}>
         {/* Header */}
-        <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
+        <View style={[styles.header, { borderBottomColor: theme.borderColor, paddingTop: Math.max(insets.top + 8, 20) }]}>
           <View>
             <Text style={[styles.headerTitle, { color: theme.textColor }]}>Customer Account</Text>
             <Text style={styles.headerSub}>Wholesale Portal & Order History</Text>
@@ -166,7 +168,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
         <ScrollView
           style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + 24, 40) }]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={[theme.primaryColor]} />
           }
@@ -355,6 +357,9 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

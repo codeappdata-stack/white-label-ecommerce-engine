@@ -9,8 +9,10 @@ import {
   RefreshControl,
   StatusBar,
   useWindowDimensions,
+  BackHandler,
+  Platform,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Product, Category, CartItem, BillingMode } from '@hg/core';
 import { TenantThemeProvider, useTenantTheme } from './theme/TenantThemeProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -89,6 +91,30 @@ const MainScreen: React.FC = () => {
       if (Array.isArray(ids)) setWishlistIds(ids);
     });
   }, []);
+
+  // Handle Android Hardware Back Button navigation gracefully across screens
+  useEffect(() => {
+    const onBackPress = () => {
+      // If customer is browsing products within a category, back button returns to category catalog
+      if (currentView === 'products') {
+        setCurrentView('categories');
+        setSelectedCategory('All');
+        setSelectedBrand('All');
+        setSelectedSeries('All');
+        setSearchQuery('');
+        return true; // Handled, prevent exiting app
+      }
+      // If active search query exists, clear search on back button
+      if (searchQuery.trim().length > 0) {
+        setSearchQuery('');
+        return true;
+      }
+      return false; // Exit app or default behavior
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [currentView, searchQuery]);
 
   // Background sync from API
   const syncData = useCallback(async () => {
@@ -286,9 +312,16 @@ const MainScreen: React.FC = () => {
     });
   };
 
-  const { width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isNarrowScreen = windowWidth < 360;
+  const isTablet = windowWidth >= 768;
+
   const numGridColumns = windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
   const gridItemWidth = `${100 / numGridColumns}%` as any;
+
+  const numCategoryColumns = windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
+  const categoryItemWidth = `${100 / numCategoryColumns}%` as any;
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -299,25 +332,46 @@ const MainScreen: React.FC = () => {
       {/* App Header */}
       <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
         <View style={styles.brandRow}>
-          <View style={[styles.brandLogoBox, { backgroundColor: '#fff0f1', borderColor: '#f0c3c8' }]}>
-            <Text style={[styles.brandLogoText, { color: theme.primaryColor }]} maxFontSizeMultiplier={1.1}>
+          <View
+            style={[
+              styles.brandLogoBox,
+              { backgroundColor: '#fff0f1', borderColor: '#f0c3c8' },
+              isNarrowScreen && { width: 36, height: 36, marginRight: 6 },
+            ]}
+          >
+            <Text
+              style={[styles.brandLogoText, { color: theme.primaryColor }, isNarrowScreen && { fontSize: 8.5 }]}
+              maxFontSizeMultiplier={1.1}
+            >
               {brandName.substring(0, 6).toUpperCase()}
             </Text>
           </View>
           <View style={styles.brandInfo}>
-            <Text style={[styles.brandTitle, { color: theme.textColor }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            <Text
+              style={[styles.brandTitle, { color: theme.textColor }, isNarrowScreen && { fontSize: 14 }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.15}
+            >
               {brandName}
             </Text>
-            <Text style={[styles.brandTagline, { color: theme.mutedColor }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+            <Text
+              style={[styles.brandTagline, { color: theme.mutedColor }, isNarrowScreen && { fontSize: 9.5 }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
+            >
               {tagline}
             </Text>
           </View>
 
           {/* Quick Responsive Action Buttons Group */}
-          <View style={styles.headerActionsGroup}>
+          <View style={[styles.headerActionsGroup, isNarrowScreen && { gap: 3 }]}>
             {/* Customer Wholesale Login / Account Button */}
             <TouchableOpacity
-              style={[styles.customerHeaderBtn, customer ? styles.customerHeaderBtnActive : {}]}
+              style={[
+                styles.customerHeaderBtn,
+                customer ? styles.customerHeaderBtnActive : {},
+                isNarrowScreen && { paddingHorizontal: 5, maxWidth: customer ? 68 : 34 },
+              ]}
               onPress={() => {
                 if (customer) {
                   setIsCustomerProfileOpen(true);
@@ -331,17 +385,18 @@ const MainScreen: React.FC = () => {
                 style={[
                   styles.customerHeaderBtnText,
                   customer ? { color: '#047857' } : { color: '#334155' },
+                  isNarrowScreen && { fontSize: 9.5 },
                 ]}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.1}
               >
-                {customer ? `👤 ${customer.name.split(' ')[0]}` : '👤 Login'}
+                {customer ? `👤 ${customer.name.split(' ')[0]}` : isNarrowScreen ? '👤' : '👤 Login'}
               </Text>
             </TouchableOpacity>
 
             {/* Admin Lock Button */}
             <TouchableOpacity
-              style={styles.adminHeaderBtn}
+              style={[styles.adminHeaderBtn, isNarrowScreen && { width: 28, height: 28 }]}
               onPress={() => setIsAdminOpen(true)}
               activeOpacity={0.8}
               accessibilityLabel="Open Admin Portal"
@@ -354,6 +409,7 @@ const MainScreen: React.FC = () => {
               style={[
                 styles.iconActionBtn,
                 wishlistProducts.length > 0 ? styles.wishlistHeaderBtnActive : {},
+                isNarrowScreen && { width: 28, height: 28 },
               ]}
               onPress={() => setIsWishlistOpen(true)}
               activeOpacity={0.8}
@@ -369,7 +425,11 @@ const MainScreen: React.FC = () => {
 
             {/* Cart Button */}
             <TouchableOpacity
-              style={[styles.cartBadgeBtn, { backgroundColor: theme.primaryColor }]}
+              style={[
+                styles.cartBadgeBtn,
+                { backgroundColor: theme.primaryColor },
+                isNarrowScreen && { height: 28, paddingHorizontal: 6 },
+              ]}
               onPress={() => setIsCartOpen(true)}
               activeOpacity={0.8}
               accessibilityLabel="View Cart"
@@ -432,6 +492,7 @@ const MainScreen: React.FC = () => {
 
       <ScrollView
         style={[styles.scrollView, { backgroundColor: theme.backgroundColor }]}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 28, 44) }}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} colors={[theme.primaryColor]} />
         }
@@ -631,7 +692,7 @@ const MainScreen: React.FC = () => {
                     products.find((p) => p.categoryName === cat.name && p.images && p.images.length > 0)?.images?.[0];
 
                   return (
-                    <View key={cat.id || cat.name} style={styles.categoryCard}>
+                    <View key={cat.id || cat.name} style={[styles.categoryCard, { width: categoryItemWidth }]}>
                       <TouchableOpacity
                         style={styles.categoryCardInner}
                         onPress={() => {
@@ -642,7 +703,12 @@ const MainScreen: React.FC = () => {
                         }}
                         activeOpacity={0.8}
                       >
-                        <View style={styles.categoryCardImageBox}>
+                        <View
+                          style={[
+                            styles.categoryCardImageBox,
+                            isNarrowScreen ? { height: 92 } : windowWidth >= 600 ? { height: 130 } : null,
+                          ]}
+                        >
                           {catImg ? (
                             <ExpoImage
                               source={{ uri: catImg }}
