@@ -153,14 +153,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [isUploadingCatPhoto, setIsUploadingCatPhoto] = useState<boolean>(false);
   const [isSavingCategory, setIsSavingCategory] = useState<boolean>(false);
 
-  // Available Categories for Product forms (Dynamic from Admin + fallback)
+  const [categoriesLoaded, setCategoriesLoaded] = useState<boolean>(false);
+
+  // Available Categories for Product forms (Dynamic from Admin)
   const availableCategories = useMemo(() => {
     if (adminCategories.length > 0) {
       return adminCategories.map((c) => c.name);
     }
+    if (categoriesLoaded) {
+      return [];
+    }
     const list = Array.from(new Set(products.map((p) => p.categoryName).filter(Boolean))) as string[];
-    return list.length > 0 ? list : ['Premium Gold', 'Deluxe Gold', 'Royal Gold', 'Metal Box', 'CONA', 'HI-FI'];
-  }, [adminCategories, products]);
+    return list;
+  }, [adminCategories, categoriesLoaded, products]);
 
   // Edit Product State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -248,8 +253,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       if (fetchedBrands.status === 'fulfilled' && fetchedBrands.value.length > 0) {
         setAvailableBrands(fetchedBrands.value);
       }
-      if (fetchedCats.status === 'fulfilled' && fetchedCats.value.length > 0) {
+      if (fetchedCats.status === 'fulfilled') {
         setAdminCategories(fetchedCats.value);
+        setCategoriesLoaded(true);
       }
       if (fetchedBanners.status === 'fulfilled' && fetchedBanners.value.length > 0) {
         setAdminBanners(fetchedBanners.value);
@@ -802,7 +808,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         setNewCatUrlText('');
         setIsAddingCategory(false);
         const refreshed = await fetchAdminCategories();
-        if (refreshed.length > 0) setAdminCategories(refreshed);
+        setAdminCategories(refreshed);
+        setCategoriesLoaded(true);
         onRefreshProducts?.();
       } else {
         Alert.alert('Error', 'Failed to create category. Please check connection.');
@@ -847,7 +854,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         setEditingCat(null);
         setEditCatImage('');
         const refreshed = await fetchAdminCategories();
-        if (refreshed.length > 0) setAdminCategories(refreshed);
+        setAdminCategories(refreshed);
+        setCategoriesLoaded(true);
         onRefreshProducts?.();
       } else {
         Alert.alert('Error', 'Failed to update category.');
@@ -2813,7 +2821,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               <View style={styles.tabContent}>
                 <View style={styles.catalogHeader}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.catalogTitle}>Categories ({adminCategories.length || availableCategories.length})</Text>
+                    <Text style={styles.catalogTitle}>Categories ({adminCategories.length})</Text>
                     <Text style={styles.catalogSubtitle}>Create, rename or delete categories in app</Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -2853,10 +2861,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     <TouchableOpacity
                       style={styles.bulkSelectAllBtn}
                       onPress={() => {
-                        const allCats =
-                          adminCategories.length > 0
-                            ? adminCategories.map((c) => c.name)
-                            : availableCategories;
+                        const allCats = adminCategories.map((c) => c.name);
                         const allSelected =
                           allCats.length > 0 &&
                           allCats.every((c) => selectedCategoryNames.includes(c));
@@ -2868,9 +2873,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       }}
                     >
                       <Text style={styles.bulkSelectAllBtnText}>
-                        {selectedCategoryNames.length === (adminCategories.length || availableCategories.length)
+                        {selectedCategoryNames.length === adminCategories.length
                           ? 'Deselect All'
-                          : `Select All (${adminCategories.length || availableCategories.length})`}
+                          : `Select All (${adminCategories.length})`}
                       </Text>
                     </TouchableOpacity>
 
@@ -3143,18 +3148,29 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 {/* Categories List - Visible when not adding or editing */}
                 {!editingCat && !isAddingCategory && (
                 <FlatList
-                  data={
-                    adminCategories.length > 0
-                      ? adminCategories
-                      : availableCategories.map((name, i) => ({
-                          name,
-                          slug: name.toLowerCase().replace(/\s+/g, '-'),
-                          icon: '▤',
-                          sortOrder: i,
-                        }))
-                  }
+                  data={adminCategories}
                   keyExtractor={(item) => item.name}
                   contentContainerStyle={styles.catalogList}
+                  ListEmptyComponent={
+                    <View style={{ padding: 40, alignItems: 'center' }}>
+                      <Text style={{ fontSize: 36, marginBottom: 8 }}>📁</Text>
+                      <Text style={{ fontSize: 16, fontWeight: '700', color: '#334155', marginBottom: 4 }}>
+                        No Categories Found
+                      </Text>
+                      <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', marginBottom: 16 }}>
+                        You currently have no categories. Tap "+ Add" above to create your first category.
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.addProductBtn, { alignSelf: 'center', paddingHorizontal: 16 }]}
+                        onPress={() => {
+                          setIsAddingCategory(true);
+                          setEditingCat(null);
+                        }}
+                      >
+                        <Text style={styles.addProductBtnText}>+ Add First Category</Text>
+                      </TouchableOpacity>
+                    </View>
+                  }
                   renderItem={({ item }) => {
                     const count = products.filter((p) => p.categoryName === item.name).length;
                     const isSelected = selectedCategoryNames.includes(item.name);

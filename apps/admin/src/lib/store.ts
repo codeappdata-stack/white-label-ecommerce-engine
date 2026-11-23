@@ -468,6 +468,12 @@ export function bulkDeleteCategories(namesOrSlugs: string[]): SeedCategory[] {
   store.categories = store.categories.filter(
     (c) => !targets.has(c.name.toLowerCase()) && !targets.has(c.slug.toLowerCase())
   );
+  // Clear deleted category association from products
+  store.products.forEach((p) => {
+    if (p.categoryName && targets.has(p.categoryName.trim().toLowerCase())) {
+      p.categoryName = 'Uncategorized';
+    }
+  });
   saveStore(store);
   return store.categories;
 }

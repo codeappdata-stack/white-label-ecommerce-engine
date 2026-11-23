@@ -17,6 +17,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProductCard } from './components/ProductCard';
 import { CategoryFilters } from './components/CategoryFilters';
 import { BrandFilters } from './components/BrandFilters';
+import { SeriesFilters } from './components/SeriesFilters';
 import { CartModal } from './components/CartModal';
 import { AdminModal } from './components/AdminModal';
 import { CustomerAuthModal } from './components/CustomerAuthModal';
@@ -50,6 +51,7 @@ const MainScreen: React.FC = () => {
   const [currentView, setCurrentView] = useState<'categories' | 'products'>('categories');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedBrand, setSelectedBrand] = useState<string>('All');
+  const [selectedSeries, setSelectedSeries] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Customer Login & Profile State (Persistent session)
@@ -139,17 +141,43 @@ const MainScreen: React.FC = () => {
     }
   }, [availableBrands, selectedBrand]);
 
+  // 1st Category -> 2nd Brand -> 3rd Series Hierarchy: Available series for selected category & brand
+  const availableSeries = useMemo(() => {
+    const pool = products.filter((p) => {
+      const matchCat = selectedCategory === 'All' || p.categoryName === selectedCategory;
+      const matchBrand = selectedBrand === 'All' || p.brand === selectedBrand;
+      return matchCat && matchBrand;
+    });
+
+    const seriesSet = new Set<string>();
+    pool.forEach((p) => {
+      if (p.series && p.series.trim()) {
+        seriesSet.add(p.series.trim());
+      }
+    });
+
+    return ['All', ...Array.from(seriesSet)];
+  }, [products, selectedCategory, selectedBrand]);
+
+  // Reset selectedSeries if it's no longer present in available series
+  useEffect(() => {
+    if (selectedSeries !== 'All' && !availableSeries.includes(selectedSeries)) {
+      setSelectedSeries('All');
+    }
+  }, [availableSeries, selectedSeries]);
+
   // Active Banner & View Mode
   const activeBanner = banners.find((b) => b.isActive) || banners[0];
   const activeCategoryObj = categories.find((c) => c.name === selectedCategory);
   const isViewingProducts = currentView === 'products' || searchQuery.trim().length > 0;
 
-  // Filter products by Category, Brand, and Search Query
+  // Filter products by Category, Brand, Series, and Search Query (1st Cat -> 2nd Brand -> 3rd Series -> Product)
   const filteredProducts = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return products.filter((p) => {
       const matchesCategory = selectedCategory === 'All' || p.categoryName === selectedCategory;
       const matchesBrand = selectedBrand === 'All' || p.brand === selectedBrand;
+      const matchesSeries = selectedSeries === 'All' || p.series === selectedSeries;
       const matchesQuery =
         !q ||
         p.name.toLowerCase().includes(q) ||
@@ -158,9 +186,9 @@ const MainScreen: React.FC = () => {
         (p.brand && p.brand.toLowerCase().includes(q)) ||
         (p.series && p.series.toLowerCase().includes(q)) ||
         (p.colour && p.colour.toLowerCase().includes(q));
-      return matchesCategory && matchesBrand && matchesQuery;
+      return matchesCategory && matchesBrand && matchesSeries && matchesQuery;
     });
-  }, [products, selectedCategory, selectedBrand, searchQuery]);
+  }, [products, selectedCategory, selectedBrand, selectedSeries, searchQuery]);
 
   // Wishlist toggle & items list
   const handleToggleWishlist = useCallback((product: Product) => {
@@ -589,55 +617,63 @@ const MainScreen: React.FC = () => {
               </View>
             </View>
 
-            <View style={styles.categoryGrid}>
-              {categories.map((cat) => {
-                const count = products.filter((p) => p.categoryName === cat.name).length;
-                const catImg =
-                  cat.imageUrl ||
-                  products.find((p) => p.categoryName === cat.name && p.images && p.images.length > 0)?.images?.[0];
+            {categories.length === 0 ? (
+              <View style={styles.emptyProducts}>
+                <Text style={styles.emptyProductsIcon}>📂</Text>
+                <Text style={styles.emptyProductsText}>No categories found in store catalog.</Text>
+              </View>
+            ) : (
+              <View style={styles.categoryGrid}>
+                {categories.map((cat) => {
+                  const count = products.filter((p) => p.categoryName === cat.name).length;
+                  const catImg =
+                    cat.imageUrl ||
+                    products.find((p) => p.categoryName === cat.name && p.images && p.images.length > 0)?.images?.[0];
 
-                return (
-                  <View key={cat.id || cat.name} style={styles.categoryCard}>
-                    <TouchableOpacity
-                      style={styles.categoryCardInner}
-                      onPress={() => {
-                        setSelectedCategory(cat.name);
-                        setSelectedBrand('All');
-                        setCurrentView('products');
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <View style={styles.categoryCardImageBox}>
-                        {catImg ? (
-                          <ExpoImage
-                            source={{ uri: catImg }}
-                            style={styles.categoryCardImage}
-                            contentFit="cover"
-                          />
-                        ) : (
-                          <View style={styles.categoryCardFallbackBox}>
-                            <Text style={styles.categoryCardIcon}>{cat.icon || '▤'}</Text>
+                  return (
+                    <View key={cat.id || cat.name} style={styles.categoryCard}>
+                      <TouchableOpacity
+                        style={styles.categoryCardInner}
+                        onPress={() => {
+                          setSelectedCategory(cat.name);
+                          setSelectedBrand('All');
+                          setSelectedSeries('All');
+                          setCurrentView('products');
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <View style={styles.categoryCardImageBox}>
+                          {catImg ? (
+                            <ExpoImage
+                              source={{ uri: catImg }}
+                              style={styles.categoryCardImage}
+                              contentFit="cover"
+                            />
+                          ) : (
+                            <View style={styles.categoryCardFallbackBox}>
+                              <Text style={styles.categoryCardIcon}>{cat.icon || '▤'}</Text>
+                            </View>
+                          )}
+                          <View style={styles.categoryBadgePill}>
+                            <Text style={styles.categoryBadgeText}>{count} items</Text>
                           </View>
-                        )}
-                        <View style={styles.categoryBadgePill}>
-                          <Text style={styles.categoryBadgeText}>{count} items</Text>
                         </View>
-                      </View>
 
-                      <View style={styles.categoryCardContent}>
-                        <Text style={[styles.categoryCardTitle, { color: theme.textColor }]} numberOfLines={2}>
-                          {cat.name}
-                        </Text>
-                        <View style={styles.categoryCardFooter}>
-                          <Text style={styles.categoryCardCount}>{count} Product{count === 1 ? '' : 's'}</Text>
-                          <Text style={[styles.categoryCardArrow, { color: theme.primaryColor }]}>Explore →</Text>
+                        <View style={styles.categoryCardContent}>
+                          <Text style={[styles.categoryCardTitle, { color: theme.textColor }]} numberOfLines={2}>
+                            {cat.name}
+                          </Text>
+                          <View style={styles.categoryCardFooter}>
+                            <Text style={styles.categoryCardCount}>{count} Product{count === 1 ? '' : 's'}</Text>
+                            <Text style={[styles.categoryCardArrow, { color: theme.primaryColor }]}>Explore →</Text>
+                          </View>
                         </View>
-                      </View>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         ) : (
           /* SCREEN 2: PRODUCT SELECTION UNDER BRAND */
@@ -650,6 +686,7 @@ const MainScreen: React.FC = () => {
                   setCurrentView('categories');
                   setSelectedCategory('All');
                   setSelectedBrand('All');
+                  setSelectedSeries('All');
                   setSearchQuery('');
                 }}
                 activeOpacity={0.8}
@@ -670,13 +707,27 @@ const MainScreen: React.FC = () => {
               </View>
             </View>
 
-            {/* BRAND SELECTOR */}
-            {availableBrands.length > 2 && (
+            {/* BRAND SELECTOR (2nd Hierarchy) */}
+            {availableBrands.length > 1 && (
               <View style={{ marginBottom: 8 }}>
                 <BrandFilters
                   brands={availableBrands}
                   selectedBrand={selectedBrand}
-                  onSelectBrand={setSelectedBrand}
+                  onSelectBrand={(brand) => {
+                    setSelectedBrand(brand);
+                    setSelectedSeries('All');
+                  }}
+                />
+              </View>
+            )}
+
+            {/* SERIES SELECTOR (3rd Hierarchy) */}
+            {availableSeries.length > 1 && (
+              <View style={{ marginBottom: 8 }}>
+                <SeriesFilters
+                  seriesList={availableSeries}
+                  selectedSeries={selectedSeries}
+                  onSelectSeries={setSelectedSeries}
                 />
               </View>
             )}
@@ -702,12 +753,13 @@ const MainScreen: React.FC = () => {
             {filteredProducts.length === 0 ? (
               <View style={styles.emptyProducts}>
                 <Text style={styles.emptyProductsIcon}>🔍</Text>
-                <Text style={styles.emptyProductsText}>No products match your search or brand filter.</Text>
+                <Text style={styles.emptyProductsText}>No products match your search or filters.</Text>
                 <TouchableOpacity
                   style={styles.emptyResetBtn}
                   onPress={() => {
                     setSearchQuery('');
                     setSelectedBrand('All');
+                    setSelectedSeries('All');
                   }}
                 >
                   <Text style={styles.emptyResetBtnText}>Show All in Category</Text>
@@ -730,18 +782,6 @@ const MainScreen: React.FC = () => {
             )}
           </View>
         )}
-
-        {/* Wholesale Billing Note */}
-        <View style={[styles.noteBox, { borderColor: theme.borderColor }]}>
-          <Text style={styles.noteTitle}>Wholesale Ordering Note:</Text>
-          <Text style={styles.noteText}>
-            • <Text style={{ fontWeight: '700' }}>Wholesale Gate:</Text> Orders are available exclusively for registered & admin-approved accounts.{'\n'}
-            • <Text style={{ fontWeight: '700' }}>Hierarchy:</Text> 1st Category → 2nd Brand → 3rd Product.{'\n'}
-            • <Text style={{ fontWeight: '700' }}>With GST Bill:</Text> Tax-inclusive pricing (Base + 18% GST).{'\n'}
-            • <Text style={{ fontWeight: '700' }}>Without Bill:</Text> Commercial estimate with 0% tax.{'\n'}
-            • <Text style={{ fontWeight: '700' }}>Wishlist:</Text> Tap the ❤️ heart icon to save products anytime!
-          </Text>
-        </View>
       </ScrollView>
 
       {/* Customer Login & Registration Modal */}
