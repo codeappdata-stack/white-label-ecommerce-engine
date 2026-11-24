@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { SeedCategory, SeedProduct } from '@hg/database';
-import { calculateItemPricing, formatCurrency } from '@hg/core';
+import { calculateItemPricing, formatCurrency, resolveBrandAlias, resolveSeriesAlias } from '@hg/core';
 import { activeTenantConfig } from '@/lib/tenant';
 import { TableSkeleton } from '@/components/Skeletons';
 
@@ -24,7 +24,9 @@ export default function ProductsManagementPage() {
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState('Metal Box');
   const [formBrand, setFormBrand] = useState('HG STORE');
+  const [formBrandAlias, setFormBrandAlias] = useState('HG');
   const [formSeries, setFormSeries] = useState('');
+  const [formSeriesAlias, setFormSeriesAlias] = useState('');
   const [formColour, setFormColour] = useState('');
   const [formPacking, setFormPacking] = useState('');
   const [formListPrice, setFormListPrice] = useState('850');
@@ -96,6 +98,13 @@ export default function ProductsManagementPage() {
 
   useEffect(() => {
     loadData();
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const b = params.get('brand');
+      const c = params.get('category');
+      if (b) setSelectedBrand(b);
+      if (c) setSelectedCategory(c);
+    }
   }, []);
 
   // Hierarchy Level 2: Available Brands based on Selected Category
@@ -292,7 +301,9 @@ export default function ProductsManagementPage() {
       code: formCode.trim().toUpperCase(),
       categoryName: formCategory,
       brand: formBrand.trim() || 'HG STORE',
+      brandAlias: formBrandAlias.trim() || resolveBrandAlias(formBrand),
       series: formSeries.trim() || undefined,
+      seriesAlias: formSeriesAlias.trim() || resolveSeriesAlias(formSeries) || undefined,
       colour: formColour.trim(),
       packing: formPacking.trim(),
       name: formName.trim(),
@@ -476,6 +487,15 @@ export default function ProductsManagementPage() {
           'Havery Gold'
         ).toString().trim();
 
+        const brandAliasRaw = (
+          row['Brand Alias'] ||
+          row['brand_alias'] ||
+          row['brandAlias'] ||
+          row['Brand Code'] ||
+          ''
+        ).toString().trim();
+        const brandAlias = resolveBrandAlias(brand, brandAliasRaw) || undefined;
+
         const series = (
           row['Series'] ||
           row['Series Name'] ||
@@ -484,6 +504,15 @@ export default function ProductsManagementPage() {
           row['SeriesName'] ||
           ''
         ).toString().trim();
+
+        const seriesAliasRaw = (
+          row['Series Alias'] ||
+          row['series_alias'] ||
+          row['seriesAlias'] ||
+          row['Series Code'] ||
+          ''
+        ).toString().trim();
+        const seriesAlias = resolveSeriesAlias(series, seriesAliasRaw) || undefined;
 
         const colour = (
           row['Colour'] ||
@@ -529,7 +558,9 @@ export default function ProductsManagementPage() {
           code,
           categoryName,
           brand,
+          brandAlias,
           series: series || undefined,
+          seriesAlias,
           name,
           colour,
           packing,
@@ -577,7 +608,9 @@ export default function ProductsManagementPage() {
       if (cols.length >= 3) {
         let categoryName = 'Metal Box';
         let brand = 'Havery Gold';
+        let brandAlias: string | undefined = undefined;
         let series = '';
+        let seriesAlias: string | undefined = undefined;
         let code = '';
         let name = '';
         let colour = '';
@@ -590,9 +623,29 @@ export default function ProductsManagementPage() {
         let description = '';
 
         if (cols.length >= 8) {
+          // Check if format includes 15 cols (with Brand Alias & Series Alias):
+          // Category, Brand, BrandAlias, Series, SeriesAlias, Code, Name, Colour, Packing, ListPrice...
+          const has15Cols = cols.length >= 11 && !isNaN(parseFloat(cols[9] || '')) && isNaN(parseFloat(cols[6] || ''));
           // Check if format includes Series (13 cols): Category, Brand, Series, Code, Name, Colour, Packing, ListPrice...
           const hasSeriesCol = cols.length >= 9 && !isNaN(parseFloat(cols[7] || '')) && isNaN(parseFloat(cols[4] || ''));
-          if (hasSeriesCol) {
+
+          if (has15Cols) {
+            categoryName = cols[0] || 'Metal Box';
+            brand = cols[1] || 'Havery Gold';
+            brandAlias = cols[2] || undefined;
+            series = cols[3] || '';
+            seriesAlias = cols[4] || undefined;
+            code = cols[5] || '';
+            name = cols[6] || '';
+            colour = cols[7] || '';
+            packing = cols[8] || '';
+            listPrice = parseFloat(cols[9] || '0') || 0;
+            discountPct = parseFloat(cols[10] || '0') || 0;
+            if (cols[11]) withoutBillDiscountPct = parseFloat(cols[11]);
+            if (cols[12]) gstRate = parseFloat(cols[12]) || 18;
+            if (cols[13]) photoUrl = cols[13];
+            if (cols[14]) description = cols[14];
+          } else if (hasSeriesCol) {
             categoryName = cols[0] || 'Metal Box';
             brand = cols[1] || 'Havery Gold';
             series = cols[2] || '';
@@ -632,11 +685,15 @@ export default function ProductsManagementPage() {
         }
 
         if (code && name && listPrice > 0) {
+          const finalBrandAlias = resolveBrandAlias(brand, brandAlias) || undefined;
+          const finalSeriesAlias = resolveSeriesAlias(series, seriesAlias) || undefined;
           parsed.push({
             code: code.toUpperCase(),
             categoryName,
             brand,
+            brandAlias: finalBrandAlias,
             series: series || undefined,
+            seriesAlias: finalSeriesAlias,
             name,
             colour,
             packing,
@@ -698,8 +755,11 @@ export default function ProductsManagementPage() {
     setFormCode('');
     setFormName('');
     setFormCategory(categories[0]?.name || 'Metal Box');
-    setFormBrand(brands[0]?.name || 'HG STORE');
+    const initBrand = brands[0]?.name || 'HG STORE';
+    setFormBrand(initBrand);
+    setFormBrandAlias(resolveBrandAlias(initBrand));
     setFormSeries('');
+    setFormSeriesAlias('');
     setFormColour('');
     setFormPacking('');
     setFormListPrice('850');
@@ -715,8 +775,12 @@ export default function ProductsManagementPage() {
     setFormCode(prod.code);
     setFormName(prod.name);
     setFormCategory(prod.categoryName);
-    setFormBrand((prod as any).brand || 'HG STORE');
-    setFormSeries((prod as any).series || '');
+    const prodBrand = (prod as any).brand || 'HG STORE';
+    setFormBrand(prodBrand);
+    setFormBrandAlias((prod as any).brandAlias || resolveBrandAlias(prodBrand));
+    const prodSeries = (prod as any).series || '';
+    setFormSeries(prodSeries);
+    setFormSeriesAlias((prod as any).seriesAlias || resolveSeriesAlias(prodSeries));
     setFormColour((prod as any).colour || '');
     setFormPacking((prod as any).packing || '');
     setFormListPrice(prod.listPrice.toString());
@@ -842,6 +906,13 @@ export default function ProductsManagementPage() {
                 </option>
               ))}
             </select>
+            <Link
+              href="/brands"
+              className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition"
+              title="Manage all Brands in Admin Portal"
+            >
+              ⚙️
+            </Link>
           </div>
 
           {/* Series Selector */}
@@ -1221,8 +1292,8 @@ export default function ProductsManagementPage() {
                       <tr>
                         <th className="p-2">Code</th>
                         <th className="p-2">Category</th>
-                        <th className="p-2">Brand</th>
-                        <th className="p-2">Series</th>
+                        <th className="p-2">Brand (Alias)</th>
+                        <th className="p-2">Series (Alias)</th>
                         <th className="p-2">Name</th>
                         <th className="p-2">Colour</th>
                         <th className="p-2">Packing</th>
@@ -1237,11 +1308,18 @@ export default function ProductsManagementPage() {
                         <tr key={idx} className="hover:bg-slate-50">
                           <td className="p-2 font-mono font-bold text-slate-900">{p.code}</td>
                           <td className="p-2 font-medium">{p.categoryName}</td>
-                          <td className="p-2 text-slate-600">{p.brand || 'Havery Gold'}</td>
+                          <td className="p-2 text-slate-600">
+                            <span>{p.brand || 'HG Store'}</span>
+                            {(p as any).brandAlias && (
+                              <span className="ml-1.5 text-[10px] bg-red-50 text-red-700 border border-red-200 px-1 py-0.2 rounded font-black">
+                                {(p as any).brandAlias}
+                              </span>
+                            )}
+                          </td>
                           <td className="p-2">
                             {p.series ? (
                               <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
-                                ✨ {p.series}
+                                ✨ {p.series} {(p as any).seriesAlias ? `(${(p as any).seriesAlias})` : ''}
                               </span>
                             ) : (
                               <span className="text-slate-400 text-xs">-</span>
@@ -1370,7 +1448,10 @@ export default function ProductsManagementPage() {
                       if (e.target.value === '__add_new__') {
                         setIsBrandModalOpen(true);
                       } else {
-                        setFormBrand(e.target.value);
+                        const bName = e.target.value;
+                        setFormBrand(bName);
+                        const bObj = brands.find((b) => b.name === bName);
+                        setFormBrandAlias((bObj as any)?.alias || resolveBrandAlias(bName));
                       }
                     }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white"
@@ -1384,13 +1465,44 @@ export default function ProductsManagementPage() {
                   </select>
                 </div>
                 <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Brand Print Alias (e.g. H for HIFI)</label>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    placeholder="e.g. H, HG, A"
+                    value={formBrandAlias}
+                    onChange={(e) => setFormBrandAlias(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold text-red-700 uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Series</label>
                   <input
                     type="text"
                     placeholder="e.g. Premium Gold, 1.0 MM"
                     value={formSeries}
-                    onChange={(e) => setFormSeries(e.target.value)}
+                    onChange={(e) => {
+                      const sVal = e.target.value;
+                      setFormSeries(sVal);
+                      if (!formSeriesAlias) {
+                        setFormSeriesAlias(resolveSeriesAlias(sVal));
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Series Print Alias (e.g. PG)</label>
+                  <input
+                    type="text"
+                    maxLength={8}
+                    placeholder="e.g. PG, DG, 1MM"
+                    value={formSeriesAlias}
+                    onChange={(e) => setFormSeriesAlias(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold text-amber-700 uppercase"
                   />
                 </div>
               </div>

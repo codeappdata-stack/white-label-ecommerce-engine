@@ -44,7 +44,9 @@ export interface StoreCustomer {
 export interface StoreBrand {
   name: string;
   slug: string;
+  alias?: string;
   icon?: string;
+  imageUrl?: string;
   sortOrder?: number;
 }
 
@@ -388,6 +390,8 @@ export function bulkSaveProducts(
           ...existingItem,
           ...item,
           series: item.series !== undefined && item.series !== '' ? item.series : existingItem.series,
+          brandAlias: item.brandAlias !== undefined && item.brandAlias !== '' ? item.brandAlias : (existingItem as any).brandAlias,
+          seriesAlias: item.seriesAlias !== undefined && item.seriesAlias !== '' ? item.seriesAlias : (existingItem as any).seriesAlias,
           images:
             item.images && item.images.length > 0
               ? item.images
@@ -525,9 +529,9 @@ export function deleteBanner(id: string): StoreBanner[] {
 }
 
 export const INITIAL_BRANDS: StoreBrand[] = [
-  { name: 'Havery Gold', slug: 'havery-gold', icon: '▣', sortOrder: 1 },
-  { name: 'CONA', slug: 'cona', icon: '▤', sortOrder: 2 },
-  { name: 'HI-FI', slug: 'hi-fi', icon: '▤', sortOrder: 3 },
+  { name: 'Havery Gold', slug: 'havery-gold', alias: 'HG', icon: '▣', sortOrder: 1 },
+  { name: 'CONA', slug: 'cona', alias: 'C', icon: '▤', sortOrder: 2 },
+  { name: 'HI-FI', slug: 'hi-fi', alias: 'H', icon: '▤', sortOrder: 3 },
 ];
 
 export function getBrands(): StoreBrand[] {
@@ -539,25 +543,52 @@ export function getBrands(): StoreBrand[] {
   return store.brands;
 }
 
-export function saveBrand(brand: { name: string; icon?: string; slug?: string; sortOrder?: number }): StoreBrand[] {
+export function saveBrand(brand: {
+  name: string;
+  alias?: string;
+  icon?: string;
+  imageUrl?: string;
+  slug?: string;
+  sortOrder?: number;
+  oldName?: string;
+}): StoreBrand[] {
   const store = getStore();
   if (!store.brands) store.brands = [...INITIAL_BRANDS];
 
   const cleanName = brand.name.trim();
-  const slug = brand.slug || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const slug = brand.slug?.trim() || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  const lookupName = (brand.oldName || cleanName).toLowerCase();
   const existingIdx = store.brands.findIndex(
-    (b) => b.name.toLowerCase() === cleanName.toLowerCase() || b.slug === slug
+    (b) => b.name.toLowerCase() === lookupName || (brand.oldName ? b.slug === slug : false)
   );
+
+  const cleanAlias = brand.alias?.trim() || '';
 
   const newBrand: StoreBrand = {
     name: cleanName,
     slug,
+    alias: cleanAlias || undefined,
     icon: brand.icon || '🏷️',
-    sortOrder: brand.sortOrder || store.brands.length + 1,
+    imageUrl: brand.imageUrl || '',
+    sortOrder: typeof brand.sortOrder === 'number' ? brand.sortOrder : store.brands.length + 1,
   };
 
-  if (existingIdx >= 0) {
+  if (existingIdx >= 0 && store.brands) {
+    const oldBrandName = store.brands[existingIdx]?.name || cleanName;
     store.brands[existingIdx] = newBrand;
+    // Cascade brand name or alias change to products
+    if (store.products) {
+      store.products.forEach((p) => {
+        if (p.brand && (p.brand.toLowerCase() === oldBrandName.toLowerCase() || p.brand.toLowerCase() === cleanName.toLowerCase())) {
+          if (oldBrandName.toLowerCase() !== cleanName.toLowerCase()) {
+            p.brand = cleanName;
+          }
+          if (cleanAlias) {
+            (p as any).brandAlias = cleanAlias;
+          }
+        }
+      });
+    }
   } else {
     store.brands.push(newBrand);
   }
@@ -569,8 +600,20 @@ export function saveBrand(brand: { name: string; icon?: string; slug?: string; s
 export function deleteBrand(name: string): StoreBrand[] {
   const store = getStore();
   if (!store.brands) return [];
+  const target = name.trim().toLowerCase();
   store.brands = store.brands.filter(
-    (b) => b.name.toLowerCase() !== name.trim().toLowerCase()
+    (b) => b.name.toLowerCase() !== target && b.slug !== target
+  );
+  saveStore(store);
+  return store.brands;
+}
+
+export function bulkDeleteBrands(names: string[]): StoreBrand[] {
+  const store = getStore();
+  if (!store.brands) return [];
+  const targets = new Set(names.map((n) => n.trim().toLowerCase()));
+  store.brands = store.brands.filter(
+    (b) => !targets.has(b.name.toLowerCase()) && !targets.has(b.slug.toLowerCase())
   );
   saveStore(store);
   return store.brands;

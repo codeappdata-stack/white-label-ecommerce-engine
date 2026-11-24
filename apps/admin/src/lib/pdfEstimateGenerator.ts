@@ -275,11 +275,8 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
       doc.setFontSize(density.fontSizePt);
       doc.text(String(globalIndex), colSnX + PRINT_CONFIG.COLUMN_WIDTHS_MM.sn / 2, baselineY, { align: 'center' });
 
-      // Description (single-line, truncated with ... if too long)
+      // Description (single-line, truncated with ... if too long: brand + series + description)
       let descText = item.name;
-      if (isTaxInvoice && item.hsn) {
-        descText = `${item.name} [HSN: ${item.hsn}]`;
-      }
       const maxDescWidth = PRINT_CONFIG.COLUMN_WIDTHS_MM.desc - 1.5;
       if (doc.getTextWidth(descText) > maxDescWidth) {
         while (doc.getTextWidth(descText + '...') > maxDescWidth && descText.length > 3) {

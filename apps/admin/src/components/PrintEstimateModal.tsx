@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatItemPrintName } from '@hg/core';
 import {
   generateEstimatePdf,
   generateAlignmentTestPdf,
@@ -33,7 +34,11 @@ interface PrintEstimateModalProps {
   onClose: () => void;
 }
 
-export function parseEstimateItems(order: PrintOrderData, docType?: DocumentType): EstimateItem[] {
+export function parseEstimateItems(
+  order: PrintOrderData,
+  docType?: DocumentType,
+  catalogLookup?: Record<string, any>
+): EstimateItem[] {
   const isTax = docType !== undefined ? docType === 'Tax Invoice' : order.billingMode === 'with_bill';
   if (Array.isArray(order.items) && order.items.length > 0) {
     return order.items.map((it: any) => {
@@ -69,12 +74,15 @@ export function parseEstimateItems(order: PrintOrderData, docType?: DocumentType
         }
       }
 
+      const code = it.productCode || it.code || it.productId || '';
+      const catProd = catalogLookup ? (catalogLookup[code] || catalogLookup[code.replace(/^prod-/, '')]) : undefined;
+      const formattedName = formatItemPrintName(it, catProd);
+
       return {
-        name: it.productName || it.name || it.product?.name || 'Item',
+        name: formattedName,
         quantity,
         unit: it.unit || 'Nos',
         amount,
-        hsn: it.hsn || it.hsnCode || '8536',
       };
     });
   }
@@ -83,14 +91,17 @@ export function parseEstimateItems(order: PrintOrderData, docType?: DocumentType
     const parts = order.itemsSummary.split(',');
     return parts.map((p: string) => {
       const match = p.trim().match(/^(.*?)(?:\s*\((?:x)?(\d+)\))?$/);
-      const name = match && match[1] ? match[1].trim() : p.trim();
+      const rawName = match && match[1] ? match[1].trim() : p.trim();
       const quantity = match && match[2] ? parseInt(match[2], 10) : 1;
+      const catProd = catalogLookup
+        ? Object.values(catalogLookup).find((prod: any) => prod.name?.toLowerCase() === rawName.toLowerCase())
+        : undefined;
+      const formattedName = formatItemPrintName({ name: rawName }, catProd as any);
       return {
-        name,
+        name: formattedName,
         quantity,
         unit: 'Nos',
         amount: 0,
-        hsn: '8536',
       };
     });
   }
@@ -174,8 +185,27 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
     updateFineY(0);
   };
 
+  // Catalog lookup for resolving brand, series, and description
+  const [catalogLookup, setCatalogLookup] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then((r) => r.json())
+      .then((prods) => {
+        if (Array.isArray(prods)) {
+          const map: Record<string, any> = {};
+          prods.forEach((p) => {
+            if (p.code) map[p.code] = p;
+            if (p.id) map[p.id] = p;
+          });
+          setCatalogLookup(map);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Parse items dynamically based on selected documentType (Tax Invoice vs Estimate)
-  const items = useMemo(() => parseEstimateItems(order, docType), [order, docType]);
+  const items = useMemo(() => parseEstimateItems(order, docType, catalogLookup), [order, docType, catalogLookup]);
 
   // Generate PDF result
   const pdfResult = useMemo<GeneratedPdfResult | null>(() => {

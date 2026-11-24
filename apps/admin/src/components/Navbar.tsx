@@ -59,7 +59,8 @@ export const Navbar: React.FC = () => {
   const navItems = [
     { href: '/', label: 'Dashboard', icon: '📊' },
     { href: '/categories', label: 'Categories', icon: '📁' },
-    { href: '/products', label: 'Products', icon: '🏷️' },
+    { href: '/brands', label: 'Brands', icon: '🏢' },
+    { href: '/products', label: 'Products', icon: '⚡' },
     { href: '/orders', label: 'Orders', icon: '📦' },
     { href: '/customers', label: 'Customers', icon: '👥' },
     { href: '/ledger', label: 'Ledger Reports', icon: '📑' },

@@ -14,6 +14,7 @@ export default function AdminDashboardPage() {
   const [whatsappNumber, setWhatsappNumber] = useState(activeTenantConfig.contact.whatsappNumber);
   const [todayOrderValue, setTodayOrderValue] = useState<number>(0);
   const [todayOrderCount, setTodayOrderCount] = useState<number>(0);
+  const [brands, setBrands] = useState<any[]>([]);
 
   // Banner State
   const [banner, setBanner] = useState<any>(null);
@@ -106,16 +107,18 @@ export default function AdminDashboardPage() {
 
   const loadDashboardData = async () => {
     try {
-      const [prodRes, catRes, setRes, ordRes, banRes] = await Promise.all([
+      const [prodRes, catRes, setRes, ordRes, banRes, brandRes] = await Promise.all([
         fetch('/api/products').then((r) => r.json()),
         fetch('/api/categories').then((r) => r.json()),
         fetch('/api/settings').then((r) => r.json()),
         fetch('/api/orders').then((r) => r.json()),
         fetch('/api/banners').then((r) => r.json()),
+        fetch('/api/brands').then((r) => r.json()),
       ]);
 
       if (Array.isArray(prodRes)) setProducts(prodRes);
       if (Array.isArray(catRes)) setCategories(catRes);
+      if (Array.isArray(brandRes)) setBrands(brandRes);
       if (setRes && setRes.whatsappNumber) setWhatsappNumber(setRes.whatsappNumber);
       if (Array.isArray(banRes) && banRes.length > 0) {
         setBanner(banRes[0]);
@@ -172,6 +175,18 @@ export default function AdminDashboardPage() {
               Manage Products ({products.length} Items) →
             </Link>
             <Link
+              href="/categories"
+              className="px-4 py-2 bg-red-900/40 text-white font-semibold rounded-lg text-sm hover:bg-red-900/60 transition border border-white/20"
+            >
+              Categories ({categories.length})
+            </Link>
+            <Link
+              href="/brands"
+              className="px-4 py-2 bg-red-900/40 text-white font-semibold rounded-lg text-sm hover:bg-red-900/60 transition border border-white/20"
+            >
+              Brands ({brands.length})
+            </Link>
+            <Link
               href="/orders"
               className="px-4 py-2 bg-red-900/40 text-white font-semibold rounded-lg text-sm hover:bg-red-900/60 transition border border-white/20"
             >
@@ -188,32 +203,38 @@ export default function AdminDashboardPage() {
       {loading ? (
         <MetricsSkeleton />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <Link href="/products" className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:border-red-400 transition block">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Catalog Products</p>
             <h3 className="text-3xl font-black text-slate-900 mt-2">{products.length}</h3>
             <p className="text-xs text-emerald-600 font-medium mt-1">✓ Live Sync Active</p>
-          </div>
+          </Link>
 
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Product Categories</p>
+          <Link href="/categories" className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:border-red-400 transition block">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Categories</p>
             <h3 className="text-3xl font-black text-slate-900 mt-2">{categories.length}</h3>
-            <p className="text-xs text-slate-500 mt-1">Categories Available in App</p>
-          </div>
+            <p className="text-xs text-slate-500 mt-1">Manage Categories →</p>
+          </Link>
 
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Today's Orders Value</p>
-            <h3 className="text-3xl font-black text-slate-900 mt-2">
+          <Link href="/brands" className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:border-red-400 transition block">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Wholesale Brands</p>
+            <h3 className="text-3xl font-black text-slate-900 mt-2">{brands.length}</h3>
+            <p className="text-xs text-slate-500 mt-1">Manage Brands →</p>
+          </Link>
+
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Today's Orders</p>
+            <h3 className="text-2xl font-black text-slate-900 mt-2 truncate">
               {formatCurrency(todayOrderValue, activeTenantConfig.store.currencySymbol)}
             </h3>
             <p className="text-xs text-blue-600 font-semibold mt-1">
-              {todayOrderCount} {todayOrderCount === 1 ? 'order' : 'orders'} placed today
+              {todayOrderCount} {todayOrderCount === 1 ? 'order' : 'orders'}
             </p>
           </div>
 
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm col-span-2 md:col-span-1">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">WhatsApp Dispatch</p>
-            <h3 className="text-xl font-black text-emerald-700 mt-3 truncate font-mono">
+            <h3 className="text-lg font-black text-emerald-700 mt-2.5 truncate font-mono">
               +{whatsappNumber}
             </h3>
             <p className="text-xs text-emerald-600 font-medium mt-1">✓ Live Hotline Synced</p>

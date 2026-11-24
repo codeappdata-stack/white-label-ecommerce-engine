@@ -5,6 +5,126 @@ export interface SlipItem {
   amount: number;
 }
 
+// Built-in fallback alias dictionaries for standard electrical wholesale brands & series
+export const DEFAULT_BRAND_ALIASES: Record<string, string> = {
+  'havery gold': 'HG',
+  'hg store': 'HG',
+  'hifi': 'H',
+  'hi-fi': 'H',
+  'anchor': 'A',
+  'cona': 'C',
+  'indo': 'IN',
+  'havells': 'HV',
+  'polycab': 'PC',
+};
+
+export const DEFAULT_SERIES_ALIASES: Record<string, string> = {
+  'premium gold': 'PG',
+  'deluxe gold': 'DG',
+  'royal gold': 'RG',
+  '1.0 mm standard': '1MM',
+  '1.2 mm heavy': '1.2MM',
+  '1mm': '1MM',
+  '1.2mm': '1.2MM',
+  'modular switches': 'MS',
+  'modular sockets': 'SKT',
+  'modular mcb': 'MCB',
+  'regular switches': 'REG',
+  'regular': 'REG',
+  'flatino switches': 'FLT',
+  'flatino series': 'FLT',
+  'hi-class series': 'HIC',
+  'anchor standard': 'STD',
+};
+
+export function resolveBrandAlias(brand?: string, explicitAlias?: string): string {
+  if (explicitAlias && explicitAlias.trim()) return explicitAlias.trim();
+  if (!brand || !brand.trim()) return '';
+  const clean = brand.trim().toLowerCase();
+  if (DEFAULT_BRAND_ALIASES[clean]) return DEFAULT_BRAND_ALIASES[clean];
+  return brand.trim();
+}
+
+export function resolveSeriesAlias(series?: string, explicitAlias?: string): string {
+  if (explicitAlias && explicitAlias.trim()) return explicitAlias.trim();
+  if (!series || !series.trim()) return '';
+  const clean = series.trim().toLowerCase();
+  if (DEFAULT_SERIES_ALIASES[clean]) return DEFAULT_SERIES_ALIASES[clean];
+  return series.trim();
+}
+
+/**
+ * Formats an item description for printing as: [brandAlias] + [seriesAlias] + [description]
+ * e.g. "H MS 10 AX. 1 Way Switch" or "HG PG 4 Way Distribution Board"
+ * If description is omitted, product name is used as fallback.
+ * Automatically cleans leading duplicated brand/series words to prevent clutter.
+ */
+export function formatItemPrintName(
+  item: {
+    brand?: string;
+    brandAlias?: string;
+    series?: string;
+    seriesAlias?: string;
+    description?: string;
+    name?: string;
+    productName?: string;
+    productCode?: string;
+    code?: string;
+  },
+  catalogProduct?: {
+    brand?: string;
+    brandAlias?: string;
+    series?: string;
+    seriesAlias?: string;
+    description?: string;
+    name?: string;
+  }
+): string {
+  const brand = (item.brand || catalogProduct?.brand || '').trim();
+  const explicitBrandAlias = (item.brandAlias || catalogProduct?.brandAlias || '').trim();
+  const brandText = resolveBrandAlias(brand, explicitBrandAlias);
+
+  const series = (item.series || catalogProduct?.series || '').trim();
+  const explicitSeriesAlias = (item.seriesAlias || catalogProduct?.seriesAlias || '').trim();
+  const seriesText = resolveSeriesAlias(series, explicitSeriesAlias);
+
+  const description = (
+    item.description ||
+    catalogProduct?.description ||
+    item.productName ||
+    item.name ||
+    catalogProduct?.name ||
+    ''
+  ).trim();
+
+  const parts: string[] = [];
+  if (brandText) parts.push(brandText);
+  if (seriesText && !brandText.toLowerCase().includes(seriesText.toLowerCase())) {
+    parts.push(seriesText);
+  }
+
+  if (description) {
+    let cleanDesc = description;
+    // Clean leading brand name or brand alias
+    if (brand && cleanDesc.toLowerCase().startsWith(brand.toLowerCase() + ' ')) {
+      cleanDesc = cleanDesc.slice(brand.length).trim();
+    }
+    if (brandText && cleanDesc.toLowerCase().startsWith(brandText.toLowerCase() + ' ')) {
+      cleanDesc = cleanDesc.slice(brandText.length).trim();
+    }
+    // Clean leading series name or series alias
+    if (series && cleanDesc.toLowerCase().startsWith(series.toLowerCase() + ' ')) {
+      cleanDesc = cleanDesc.slice(series.length).trim();
+    }
+    if (seriesText && cleanDesc.toLowerCase().startsWith(seriesText.toLowerCase() + ' ')) {
+      cleanDesc = cleanDesc.slice(seriesText.length).trim();
+    }
+    parts.push(cleanDesc);
+  }
+
+  return parts.join(' ').replace(/\s+/g, ' ').trim() || description || 'Item';
+}
+
 export interface BuildOrderSlipParams {
   paperSize?: 'A6' | 'A5';
   orderNumber: string;

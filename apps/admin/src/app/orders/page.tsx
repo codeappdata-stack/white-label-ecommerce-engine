@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { formatCurrency, OrderStatus, buildOrderSlipHtml, SlipItem } from '@hg/core';
+import { formatCurrency, OrderStatus, buildOrderSlipHtml, SlipItem, formatItemPrintName } from '@hg/core';
 import { activeTenantConfig } from '@/lib/tenant';
 import { TableSkeleton } from '@/components/Skeletons';
 import { PrintEstimateModal } from '@/components/PrintEstimateModal';
@@ -27,7 +27,7 @@ interface AdminOrder {
   createdAt: string;
 }
 
-function parseOrderItems(order: AdminOrder): SlipItem[] {
+function parseOrderItems(order: AdminOrder, catalogMap?: Record<string, any>): SlipItem[] {
   const isWithBill = order.billingMode === 'with_bill';
   if (Array.isArray(order.items) && order.items.length > 0) {
     return order.items.map((it: any) => {
@@ -63,8 +63,12 @@ function parseOrderItems(order: AdminOrder): SlipItem[] {
         }
       }
 
+      const code = it.productCode || it.code || it.productId || '';
+      const catProd = catalogMap ? (catalogMap[code] || catalogMap[code.replace(/^prod-/, '')]) : undefined;
+      const formattedName = formatItemPrintName(it, catProd);
+
       return {
-        name: it.productName || it.name || it.product?.name || 'Item',
+        name: formattedName,
         quantity,
         unit: it.unit || 'Nos',
         amount,
@@ -76,10 +80,14 @@ function parseOrderItems(order: AdminOrder): SlipItem[] {
     const parts = order.itemsSummary.split(',');
     return parts.map((p: string) => {
       const match = p.trim().match(/^(.*?)(?:\s*\((?:x)?(\d+)\))?$/);
-      const name = match && match[1] ? match[1].trim() : p.trim();
+      const rawName = match && match[1] ? match[1].trim() : p.trim();
       const quantity = match && match[2] ? parseInt(match[2], 10) : 1;
+      const catProd = catalogMap
+        ? Object.values(catalogMap).find((prod: any) => prod.name?.toLowerCase() === rawName.toLowerCase())
+        : undefined;
+      const formattedName = formatItemPrintName({ name: rawName }, catProd as any);
       return {
-        name,
+        name: formattedName,
         quantity,
         unit: 'Nos',
         amount: 0,
@@ -102,9 +110,26 @@ export default function OrdersManagementPage() {
   const [selectedPrintOrder, setSelectedPrintOrder] = useState<AdminOrder | null>(null);
   const [printPaperSize, setPrintPaperSize] = useState<'A6' | 'A5'>('A6');
   const [selectedEstimateOrder, setSelectedEstimateOrder] = useState<any | null>(null);
+  const [catalogMap, setCatalogMap] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then((r) => r.json())
+      .then((prods) => {
+        if (Array.isArray(prods)) {
+          const map: Record<string, any> = {};
+          prods.forEach((p) => {
+            if (p.code) map[p.code] = p;
+            if (p.id) map[p.id] = p;
+          });
+          setCatalogMap(map);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handlePrintOrder = (order: AdminOrder, paperSize: 'A6' | 'A5') => {
-    const slipItems = parseOrderItems(order);
+    const slipItems = parseOrderItems(order, catalogMap);
     const html = buildOrderSlipHtml({
       paperSize,
       orderNumber: order.orderNumber,
@@ -596,7 +621,7 @@ export default function OrdersManagementPage() {
                     customerCode: selectedPrintOrder.customerCode,
                     customerPhone: selectedPrintOrder.customerPhone,
                     customerGstin: selectedPrintOrder.customerGstin,
-                    items: parseOrderItems(selectedPrintOrder),
+                    items: parseOrderItems(selectedPrintOrder, catalogMap),
                     subtotal: selectedPrintOrder.subtotal,
                     gstTotal: selectedPrintOrder.gstTotal,
                     grandTotal: selectedPrintOrder.grandTotal,

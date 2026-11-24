@@ -1,7 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
-import { BillingMode, buildOrderSlipHtml, SlipItem } from '@hg/core';
+import { BillingMode, buildOrderSlipHtml, SlipItem, formatItemPrintName } from '@hg/core';
+import { HAVERY_GOLD_PRODUCTS } from '@hg/database';
 
 export interface GeneratePdfParams {
   brandName: string;
@@ -33,7 +34,9 @@ export function buildOrderHtml(params: GeneratePdfParams): string {
   const isWithBill = params.billingMode === 'with_bill';
 
   const slipItems: SlipItem[] = (params.items || []).map((it: any) => {
-    const name = it.productName || it.name || it.product?.name || 'Item';
+    const code = it.productCode || it.code || it.productId || '';
+    const catProd = HAVERY_GOLD_PRODUCTS.find((p) => p.code === code || `prod-${p.code}` === code);
+    const name = formatItemPrintName(it, catProd);
     const quantity = Number(it.quantity || it.qty || 1);
 
     let amount = 0;

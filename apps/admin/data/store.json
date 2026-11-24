@@ -3,7 +3,7 @@
     "brandName": "HG Store",
     "whatsappNumber": "917733004475",
     "primaryColor": "#c91f31",
-    "adminPassword": "DINESH123"
+    "adminPassword": "dinesh123"
   },
   "categories": [
     {
@@ -42,7 +42,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H3MB",
@@ -57,7 +59,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H4MB",
@@ -72,7 +76,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H6MB",
@@ -87,7 +93,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H8MB",
@@ -102,7 +110,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H8MBSQ",
@@ -117,7 +127,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H12MB",
@@ -132,7 +144,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H16MB",
@@ -147,7 +161,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H18MB",
@@ -162,7 +178,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1MM"
+      "series": "1MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1MM"
     },
     {
       "code": "H2MB12",
@@ -177,7 +195,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2MM"
+      "series": "1.2MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1.2MM"
     },
     {
       "code": "H3MB12",
@@ -192,7 +212,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2MM"
+      "series": "1.2MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1.2MM"
     },
     {
       "code": "H4MB12",
@@ -207,7 +229,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2MM"
+      "series": "1.2MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1.2MM"
     },
     {
       "code": "H6MB12",
@@ -222,7 +246,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2MM"
+      "series": "1.2MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1.2MM"
     },
     {
       "code": "H8MB12",
@@ -237,7 +263,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2MM"
+      "series": "1.2MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1.2MM"
     },
     {
       "code": "H12MB12",
@@ -252,7 +280,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2MM"
+      "series": "1.2MM",
+      "brandAlias": "HG",
+      "seriesAlias": "1.2MM"
     },
     {
       "code": "H4PG",
@@ -267,7 +297,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H6PG",
@@ -282,7 +314,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H8PG",
@@ -297,7 +331,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H10PG",
@@ -312,7 +348,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H12PG",
@@ -327,7 +365,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H16PG",
@@ -342,7 +382,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H18PG",
@@ -357,7 +399,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "PREMIUM GOLD"
+      "series": "PREMIUM GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "PG"
     },
     {
       "code": "H4RG",
@@ -372,7 +416,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "ROYAL GOLD"
+      "series": "ROYAL GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "RG"
     },
     {
       "code": "H6RG",
@@ -387,7 +433,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "ROYAL GOLD"
+      "series": "ROYAL GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "RG"
     },
     {
       "code": "H8RG",
@@ -402,7 +450,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "ROYAL GOLD"
+      "series": "ROYAL GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "RG"
     },
     {
       "code": "H10RG",
@@ -417,7 +467,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "ROYAL GOLD"
+      "series": "ROYAL GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "RG"
     },
     {
       "code": "H12RG",
@@ -432,7 +484,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "ROYAL GOLD"
+      "series": "ROYAL GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "RG"
     },
     {
       "code": "H16RG",
@@ -447,7 +501,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "ROYAL GOLD"
+      "series": "ROYAL GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "RG"
     },
     {
       "code": "H4DLX",
@@ -462,7 +518,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "DELUXE GOLD"
+      "series": "DELUXE GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "DG"
     },
     {
       "code": "H6DLX",
@@ -477,7 +535,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "DELUXE GOLD"
+      "series": "DELUXE GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "DG"
     },
     {
       "code": "H8DLX",
@@ -492,7 +552,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "DELUXE GOLD"
+      "series": "DELUXE GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "DG"
     },
     {
       "code": "H10DLX",
@@ -507,7 +569,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "DELUXE GOLD"
+      "series": "DELUXE GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "DG"
     },
     {
       "code": "H12DLX",
@@ -522,7 +586,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "DELUXE GOLD"
+      "series": "DELUXE GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "DG"
     },
     {
       "code": "H16DLX",
@@ -537,7 +603,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "DELUXE GOLD"
+      "series": "DELUXE GOLD",
+      "brandAlias": "HG",
+      "seriesAlias": "DG"
     },
     {
       "code": "2M",
@@ -552,7 +620,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "3M",
@@ -567,7 +637,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "4M",
@@ -582,7 +654,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "6M",
@@ -597,7 +671,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "8M",
@@ -612,7 +688,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "12M",
@@ -627,7 +705,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "16M",
@@ -642,7 +722,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "18M",
@@ -657,7 +739,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR"
+      "series": "REGULAR",
+      "brandAlias": "A",
+      "seriesAlias": "REG"
     },
     {
       "code": "3061",
@@ -672,7 +756,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3062",
@@ -687,7 +773,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3063",
@@ -702,7 +790,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3065",
@@ -717,7 +807,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3066",
@@ -732,7 +824,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3051",
@@ -747,7 +841,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3053",
@@ -762,7 +858,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "3052",
@@ -777,7 +875,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30043",
@@ -792,7 +892,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30044",
@@ -807,7 +909,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "81030",
@@ -822,7 +926,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30016",
@@ -837,7 +943,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30038",
@@ -852,7 +960,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30041",
@@ -867,7 +977,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30042",
@@ -882,7 +994,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30031",
@@ -897,7 +1011,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "30032",
@@ -912,7 +1028,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "REGULAR SWITCHES"
+      "series": "REGULAR SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "REG"
     },
     {
       "code": "81001",
@@ -927,7 +1045,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81002",
@@ -942,7 +1062,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81003",
@@ -957,7 +1079,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81004",
@@ -972,7 +1096,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81005",
@@ -987,7 +1113,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81020",
@@ -1002,7 +1130,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81021",
@@ -1017,7 +1147,9 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     },
     {
       "code": "81022",
@@ -1032,10 +1164,283 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "FLATINO SWITCHES"
+      "series": "FLATINO SWITCHES",
+      "brandAlias": "H",
+      "seriesAlias": "FLT"
     }
   ],
   "orders": [
+    {
+      "id": "ord-1795501393165",
+      "orderNumber": "HG-391705",
+      "customerCode": "HG-CUST-1001",
+      "billingMode": "with_bill",
+      "customerName": "Dinesh Kumar",
+      "customerPhone": "9449127324",
+      "customerAddress": "Address not provided (admin will contact directly)",
+      "customerGstin": "29AAACG1234A1Z5",
+      "subtotal": 4042.38,
+      "gstTotal": 727.62,
+      "grandTotal": 4770,
+      "status": "pending",
+      "itemsSummary": "H6PG - 6 WAY  DISTRIBUTION BOX (x3), H4PG - 4 WAY  DISTRIBUTION BOX (x3)",
+      "items": [
+        {
+          "productId": "prod-h6pg",
+          "productCode": "H6PG",
+          "productName": "H6PG - 6 WAY  DISTRIBUTION BOX",
+          "categoryName": "DISTRIBUTION BOX",
+          "brand": "HAVERY GOLD",
+          "series": "PREMIUM GOLD",
+          "description": "H6PG - 6 WAY  DISTRIBUTION BOX",
+          "quantity": 3,
+          "listPrice": 835,
+          "discountPct": 0,
+          "netPrice": 707.63,
+          "gstRate": 18,
+          "gstAmount": 127.37,
+          "finalPrice": 835
+        },
+        {
+          "productId": "prod-h4pg",
+          "productCode": "H4PG",
+          "productName": "H4PG - 4 WAY  DISTRIBUTION BOX",
+          "categoryName": "DISTRIBUTION BOX",
+          "brand": "HAVERY GOLD",
+          "series": "PREMIUM GOLD",
+          "description": "H4PG - 4 WAY  DISTRIBUTION BOX",
+          "quantity": 3,
+          "listPrice": 755,
+          "discountPct": 0,
+          "netPrice": 639.83,
+          "gstRate": 18,
+          "gstAmount": 115.17,
+          "finalPrice": 755
+        }
+      ],
+      "notes": "",
+      "createdAt": "2026-11-24T06:23:13.165Z"
+    },
+    {
+      "id": "ord-1795500677079",
+      "orderNumber": "HG-675608",
+      "customerCode": "HG-CUST-1001",
+      "billingMode": "with_bill",
+      "customerName": "Dinesh Kumar",
+      "customerPhone": "9449127324",
+      "customerAddress": "Address not provided (admin will contact directly)",
+      "customerGstin": "29AAACG1234A1Z5",
+      "subtotal": 751.69,
+      "gstTotal": 135.31,
+      "grandTotal": 887,
+      "status": "pending",
+      "itemsSummary": "10 AX. 1 Way Switch (x6), 10 AX. 2 Way Switch (x5)",
+      "items": [
+        {
+          "productId": "prod-3061",
+          "productCode": "3061",
+          "productName": "10 AX. 1 Way Switch",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 6,
+          "listPrice": 62,
+          "discountPct": 0,
+          "netPrice": 52.54,
+          "gstRate": 18,
+          "gstAmount": 9.46,
+          "finalPrice": 62
+        },
+        {
+          "productId": "prod-3062",
+          "productCode": "3062",
+          "productName": "10 AX. 2 Way Switch",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 5,
+          "listPrice": 103,
+          "discountPct": 0,
+          "netPrice": 87.29,
+          "gstRate": 18,
+          "gstAmount": 15.71,
+          "finalPrice": 103
+        }
+      ],
+      "notes": "",
+      "createdAt": "2026-11-24T06:11:17.080Z"
+    },
+    {
+      "id": "ord-1795498845300",
+      "orderNumber": "HG-843606",
+      "customerCode": "HG-CUST-1001",
+      "billingMode": "with_bill",
+      "customerName": "Dinesh Kumar",
+      "customerPhone": "9449127324",
+      "customerAddress": "Address not provided (admin will contact directly)",
+      "customerGstin": "29AAACG1234A1Z5",
+      "subtotal": 4720.36,
+      "gstTotal": 849.64,
+      "grandTotal": 5570,
+      "status": "pending",
+      "itemsSummary": "10 AX. 1 Way Switch (x3), 10 AX. 2 Way Switch (x2), 10 AX. 1 Way Swi. with Indicator (x2), 10 AX. Bell Push (x3), 10 AX. Bell Push with Indicator (x2), 20 A. 1 Way Switch (x2), 20 A. 1 Way Switch with Indi. (x2), 20 A. 2 Way Switch (x2), Single Pole MCB (6A, 10A, 16A, 20A, 25A, 32A) (x2), Double Pole MCB (6A, 10A, 16A, 20A, 25A, 32A) (x2), Flatino 32A D.P. Sumo with Indi. (x2), Hi-Class 32A D.P. Sumo with Indi. (x2)",
+      "items": [
+        {
+          "productId": "prod-3061",
+          "productCode": "3061",
+          "productName": "10 AX. 1 Way Switch",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 3,
+          "listPrice": 62,
+          "discountPct": 0,
+          "netPrice": 52.54,
+          "gstRate": 18,
+          "gstAmount": 9.46,
+          "finalPrice": 62
+        },
+        {
+          "productId": "prod-3062",
+          "productCode": "3062",
+          "productName": "10 AX. 2 Way Switch",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 103,
+          "discountPct": 0,
+          "netPrice": 87.29,
+          "gstRate": 18,
+          "gstAmount": 15.71,
+          "finalPrice": 103
+        },
+        {
+          "productId": "prod-3063",
+          "productCode": "3063",
+          "productName": "10 AX. 1 Way Swi. with Indicator",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 106,
+          "discountPct": 0,
+          "netPrice": 89.83,
+          "gstRate": 18,
+          "gstAmount": 16.17,
+          "finalPrice": 106
+        },
+        {
+          "productId": "prod-3065",
+          "productCode": "3065",
+          "productName": "10 AX. Bell Push",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 3,
+          "listPrice": 112,
+          "discountPct": 0,
+          "netPrice": 94.92,
+          "gstRate": 18,
+          "gstAmount": 17.08,
+          "finalPrice": 112
+        },
+        {
+          "productId": "prod-3066",
+          "productCode": "3066",
+          "productName": "10 AX. Bell Push with Indicator",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 133,
+          "discountPct": 0,
+          "netPrice": 112.71,
+          "gstRate": 18,
+          "gstAmount": 20.29,
+          "finalPrice": 133
+        },
+        {
+          "productId": "prod-3051",
+          "productCode": "3051",
+          "productName": "20 A. 1 Way Switch",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 118,
+          "discountPct": 0,
+          "netPrice": 100,
+          "gstRate": 18,
+          "gstAmount": 18,
+          "finalPrice": 118
+        },
+        {
+          "productId": "prod-3053",
+          "productCode": "3053",
+          "productName": "20 A. 1 Way Switch with Indi.",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 139,
+          "discountPct": 0,
+          "netPrice": 117.8,
+          "gstRate": 18,
+          "gstAmount": 21.2,
+          "finalPrice": 139
+        },
+        {
+          "productId": "prod-3052",
+          "productCode": "3052",
+          "productName": "20 A. 2 Way Switch",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 194,
+          "discountPct": 0,
+          "netPrice": 164.41,
+          "gstRate": 18,
+          "gstAmount": 29.59,
+          "finalPrice": 194
+        },
+        {
+          "productId": "prod-30043",
+          "productCode": "30043",
+          "productName": "Single Pole MCB (6A, 10A, 16A, 20A, 25A, 32A)",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 280,
+          "discountPct": 0,
+          "netPrice": 237.29,
+          "gstRate": 18,
+          "gstAmount": 42.71,
+          "finalPrice": 280
+        },
+        {
+          "productId": "prod-30044",
+          "productCode": "30044",
+          "productName": "Double Pole MCB (6A, 10A, 16A, 20A, 25A, 32A)",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 628,
+          "discountPct": 0,
+          "netPrice": 532.2,
+          "gstRate": 18,
+          "gstAmount": 95.8,
+          "finalPrice": 628
+        },
+        {
+          "productId": "prod-81030",
+          "productCode": "81030",
+          "productName": "Flatino 32A D.P. Sumo with Indi.",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 430,
+          "discountPct": 0,
+          "netPrice": 364.41,
+          "gstRate": 18,
+          "gstAmount": 65.59,
+          "finalPrice": 430
+        },
+        {
+          "productId": "prod-30016",
+          "productCode": "30016",
+          "productName": "Hi-Class 32A D.P. Sumo with Indi.",
+          "categoryName": "SWITCH & ACCESSORIES",
+          "quantity": 2,
+          "listPrice": 393,
+          "discountPct": 0,
+          "netPrice": 333.05,
+          "gstRate": 18,
+          "gstAmount": 59.95,
+          "finalPrice": 393
+        }
+      ],
+      "notes": "",
+      "createdAt": "2026-11-24T05:40:45.300Z"
+    },
     {
       "id": "ord-1795468350719",
       "orderNumber": "HG-350648",
@@ -4493,46 +4898,25 @@
   ],
   "brands": [
     {
-      "name": "HG Store",
-      "slug": "hg-store",
-      "icon": "▣",
-      "sortOrder": 1
-    },
-    {
-      "name": "CONA",
-      "slug": "cona",
-      "icon": "▤",
-      "sortOrder": 2
-    },
-    {
-      "name": "HI-FI",
-      "slug": "hi-fi",
-      "icon": "▤",
-      "sortOrder": 3
-    },
-    {
-      "name": "INDO",
-      "slug": "indo",
-      "icon": "🏷️",
-      "sortOrder": 4
-    },
-    {
       "name": "ANCHOR",
       "slug": "anchor",
       "icon": "🏷️",
-      "sortOrder": 5
+      "sortOrder": 5,
+      "alias": "A"
     },
     {
       "name": "HAVERY GOLD",
       "slug": "havery-gold",
       "icon": "🏷️",
-      "sortOrder": 6
+      "sortOrder": 6,
+      "alias": "HG"
     },
     {
       "name": "HIFI",
       "slug": "hifi",
       "icon": "🏷️",
-      "sortOrder": 7
+      "sortOrder": 7,
+      "alias": "H"
     }
   ],
   "banners": [

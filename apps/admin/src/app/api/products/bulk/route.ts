@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { getStore, saveStore, bulkSaveProducts, StoreBrand } from '@/lib/store';
 import { SeedProduct, SeedCategory } from '@hg/database';
+import { resolveBrandAlias, resolveSeriesAlias } from '@hg/core';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,7 +18,9 @@ const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'Metal Box',
     'Brand': 'HG STORE',
-    'Series': 'Modular Series',
+    'Brand Alias': 'HG',
+    'Series': '1.0 MM Standard',
+    'Series Alias': '1MM',
     'Product Code': 'H2MB12MM',
     'Product Name': '12 Module (12MM)',
     'Colour': 'Silver GI',
@@ -32,7 +35,9 @@ const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'Distribution Box',
     'Brand': 'HG STORE',
+    'Brand Alias': 'HG',
     'Series': 'Premium Gold',
+    'Series Alias': 'PG',
     'Product Code': 'H4PG',
     'Product Name': '4 Way Distribution Board',
     'Colour': 'White / Gold',
@@ -47,7 +52,9 @@ const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'Distribution Box',
     'Brand': 'HG STORE',
+    'Brand Alias': 'HG',
     'Series': 'Deluxe Gold',
+    'Series Alias': 'DG',
     'Product Code': 'H6DLX',
     'Product Name': '6 Way Distribution Board',
     'Colour': 'White / Gold',
@@ -62,7 +69,9 @@ const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'CONA',
     'Brand': 'CONA',
+    'Brand Alias': 'C',
     'Series': 'Modular Switches',
+    'Series Alias': 'MS',
     'Product Code': 'CONA-SW-6A',
     'Product Name': '6A 1 Way Modular Switch',
     'Colour': 'Glossy White',
@@ -77,7 +86,9 @@ const TEMPLATE_SAMPLE_DATA = [
   {
     'Category': 'HI-FI',
     'Brand': 'HI-FI',
+    'Brand Alias': 'H',
     'Series': 'Modular Sockets',
+    'Series Alias': 'SKT',
     'Product Code': 'HIFI-SC-16A',
     'Product Name': '16A Heavy Socket with Shutter',
     'Colour': 'Pure White',
@@ -138,6 +149,16 @@ function parseProductRow(row: any): SeedProduct | null {
     (categoryName === 'CONA' ? 'CONA' : categoryName === 'HI-FI' ? 'HI-FI' : 'HG STORE')
   ).toString().trim();
 
+  const brandAliasRaw = (
+    row['Brand Alias'] ||
+    row['brand_alias'] ||
+    row['brandAlias'] ||
+    row['Brand Code'] ||
+    row['brand_code'] ||
+    ''
+  ).toString().trim();
+  const brandAlias = resolveBrandAlias(brand, brandAliasRaw) || undefined;
+
   const series = (
     row['Series'] ||
     row['Series Name'] ||
@@ -145,6 +166,16 @@ function parseProductRow(row: any): SeedProduct | null {
     row['series_name'] ||
     ''
   ).toString().trim();
+
+  const seriesAliasRaw = (
+    row['Series Alias'] ||
+    row['series_alias'] ||
+    row['seriesAlias'] ||
+    row['Series Code'] ||
+    row['series_code'] ||
+    ''
+  ).toString().trim();
+  const seriesAlias = resolveSeriesAlias(series, seriesAliasRaw) || undefined;
 
   const colour = (
     row['Colour'] ||
@@ -192,7 +223,9 @@ function parseProductRow(row: any): SeedProduct | null {
     code,
     categoryName,
     brand,
+    brandAlias,
     series: series || undefined,
+    seriesAlias,
     name,
     colour,
     packing,
@@ -229,7 +262,9 @@ export async function GET(req: Request) {
         exportRows = store.products.map((p) => ({
           'Category': p.categoryName || 'General',
           'Brand': p.brand || 'HG STORE',
+          'Brand Alias': (p as any).brandAlias || resolveBrandAlias(p.brand),
           'Series': (p as any).series || '',
+          'Series Alias': (p as any).seriesAlias || resolveSeriesAlias((p as any).series),
           'Product Code': p.code,
           'Product Name': p.name,
           'Colour': (p as any).colour || '',
@@ -256,16 +291,19 @@ export async function GET(req: Request) {
     const colWidths = [
       { wch: 22 }, // Category
       { wch: 18 }, // Brand
+      { wch: 14 }, // Brand Alias
+      { wch: 20 }, // Series
+      { wch: 14 }, // Series Alias
       { wch: 16 }, // Product Code
       { wch: 32 }, // Product Name
       { wch: 16 }, // Colour
       { wch: 14 }, // Packing
       { wch: 14 }, // List Price
       { wch: 22 }, // With Bill Discount %
-      { wch: 25 }, // Without Bill Discount %
+      { wch: 24 }, // Without Bill Discount %
       { wch: 10 }, // GST %
-      { wch: 35 }, // Photo URL
-      { wch: 45 }, // Description
+      { wch: 36 }, // Photo URL
+      { wch: 36 }, // Description
     ];
     ws['!cols'] = colWidths;
 
@@ -393,17 +431,21 @@ export async function POST(req: Request) {
       // 2. Brand check
       if (p.brand) {
         if (!store.brands) store.brands = [];
-        const brandExists = store.brands.some(
+        const brandMatch = store.brands.find(
           (b) => b.name.toLowerCase() === p.brand?.toLowerCase()
         );
-        if (!brandExists) {
+        if (!brandMatch) {
           const brandSlug = p.brand.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           store.brands.push({
             name: p.brand,
             slug: brandSlug,
+            alias: (p as any).brandAlias || resolveBrandAlias(p.brand),
             icon: '🏷️',
             sortOrder: store.brands.length + 1,
           });
+          storeChanged = true;
+        } else if ((p as any).brandAlias && !brandMatch.alias) {
+          brandMatch.alias = (p as any).brandAlias;
           storeChanged = true;
         }
       }

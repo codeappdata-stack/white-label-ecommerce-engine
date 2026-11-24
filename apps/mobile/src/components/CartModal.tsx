@@ -22,6 +22,8 @@ import {
   buildWhatsAppOrderMessage,
   buildWhatsAppLink,
   OrderCreateSchema,
+  resolveBrandAlias,
+  resolveSeriesAlias,
 } from '@hg/core';
 import { submitOrder } from '../services/supabase';
 import { generateAndShareOrderPdf } from '../services/pdf';
@@ -245,6 +247,11 @@ export const CartModal: React.FC<CartModalProps> = ({
           productCode: item.product.code,
           productName: item.product.name,
           categoryName: item.product.categoryName || 'General',
+          brand: item.product.brand || '',
+          brandAlias: (item.product as any).brandAlias || resolveBrandAlias(item.product.brand),
+          series: (item.product as any).series || '',
+          seriesAlias: (item.product as any).seriesAlias || resolveSeriesAlias((item.product as any).series),
+          description: item.product.description || item.product.name,
           quantity: item.quantity,
           listPrice: pricing.listPrice,
           discountPct: pricing.discountPct,

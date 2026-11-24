@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getBrands, saveBrand, deleteBrand } from '@/lib/store';
+import { getBrands, saveBrand, deleteBrand, bulkDeleteBrands } from '@/lib/store';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,7 +25,12 @@ export async function POST(req: Request) {
 
     const updated = saveBrand({
       name: body.name.trim(),
+      slug: body.slug,
+      alias: body.alias?.trim(),
       icon: body.icon || '🏷️',
+      imageUrl: body.imageUrl || '',
+      sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : undefined,
+      oldName: body.oldName,
     });
 
     return NextResponse.json({ success: true, brands: updated }, { headers: corsHeaders });
@@ -37,13 +42,32 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const name = searchParams.get('name');
-    if (!name) {
-      return NextResponse.json({ error: 'Brand name is required' }, { status: 400, headers: corsHeaders });
+    const queryName = searchParams.get('name');
+
+    // Check if json body with { names: [...] } or { name: ... } is provided
+    let bodyNames: string[] = [];
+    try {
+      const body = await req.json();
+      if (body.names && Array.isArray(body.names)) {
+        bodyNames = body.names;
+      } else if (body.name) {
+        bodyNames = [body.name];
+      }
+    } catch {
+      // Body empty or not JSON
     }
 
-    const updated = deleteBrand(name);
-    return NextResponse.json({ success: true, brands: updated }, { headers: corsHeaders });
+    if (bodyNames.length > 0) {
+      const updated = bulkDeleteBrands(bodyNames);
+      return NextResponse.json({ success: true, brands: updated }, { headers: corsHeaders });
+    }
+
+    if (queryName) {
+      const updated = deleteBrand(queryName);
+      return NextResponse.json({ success: true, brands: updated }, { headers: corsHeaders });
+    }
+
+    return NextResponse.json({ error: 'Brand name or names array is required' }, { status: 400, headers: corsHeaders });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
   }

@@ -75,7 +75,9 @@ export interface Product {
   categoryId: string;
   categoryName?: string;
   brand?: string;
+  brandAlias?: string;
   series?: string;
+  seriesAlias?: string;
   colour?: string;
   packing?: string;
   name: string;
@@ -128,6 +130,11 @@ export interface OrderItem {
   productCode: string;
   productName: string;
   categoryName: string;
+  brand?: string;
+  brandAlias?: string;
+  series?: string;
+  seriesAlias?: string;
+  description?: string;
   quantity: number;
   billingMode: BillingMode;
   listPrice: number;
