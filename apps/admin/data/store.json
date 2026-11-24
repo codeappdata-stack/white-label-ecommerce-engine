@@ -42,7 +42,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H3MB",
@@ -57,7 +57,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H4MB",
@@ -72,7 +72,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H6MB",
@@ -87,7 +87,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H8MB",
@@ -102,7 +102,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H8MBSQ",
@@ -117,7 +117,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H12MB",
@@ -132,7 +132,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H16MB",
@@ -147,7 +147,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H18MB",
@@ -162,7 +162,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.0 MM Standard"
+      "series": "1MM"
     },
     {
       "code": "H2MB12",
@@ -177,7 +177,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2 MM Heavy"
+      "series": "1.2MM"
     },
     {
       "code": "H3MB12",
@@ -192,7 +192,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2 MM Heavy"
+      "series": "1.2MM"
     },
     {
       "code": "H4MB12",
@@ -207,7 +207,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2 MM Heavy"
+      "series": "1.2MM"
     },
     {
       "code": "H6MB12",
@@ -222,7 +222,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2 MM Heavy"
+      "series": "1.2MM"
     },
     {
       "code": "H8MB12",
@@ -237,7 +237,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2 MM Heavy"
+      "series": "1.2MM"
     },
     {
       "code": "H12MB12",
@@ -252,7 +252,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "1.2 MM Heavy"
+      "series": "1.2MM"
     },
     {
       "code": "H4PG",
@@ -267,7 +267,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H6PG",
@@ -282,7 +282,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H8PG",
@@ -297,7 +297,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H10PG",
@@ -312,7 +312,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H12PG",
@@ -327,7 +327,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H16PG",
@@ -342,7 +342,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H18PG",
@@ -357,7 +357,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Premium Gold"
+      "series": "PREMIUM GOLD"
     },
     {
       "code": "H4RG",
@@ -372,7 +372,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Royal Gold"
+      "series": "ROYAL GOLD"
     },
     {
       "code": "H6RG",
@@ -387,7 +387,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Royal Gold"
+      "series": "ROYAL GOLD"
     },
     {
       "code": "H8RG",
@@ -402,7 +402,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Royal Gold"
+      "series": "ROYAL GOLD"
     },
     {
       "code": "H10RG",
@@ -417,7 +417,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Royal Gold"
+      "series": "ROYAL GOLD"
     },
     {
       "code": "H12RG",
@@ -432,7 +432,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Royal Gold"
+      "series": "ROYAL GOLD"
     },
     {
       "code": "H16RG",
@@ -447,7 +447,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Royal Gold"
+      "series": "ROYAL GOLD"
     },
     {
       "code": "H4DLX",
@@ -462,7 +462,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Deluxe Gold"
+      "series": "DELUXE GOLD"
     },
     {
       "code": "H6DLX",
@@ -477,7 +477,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Deluxe Gold"
+      "series": "DELUXE GOLD"
     },
     {
       "code": "H8DLX",
@@ -492,7 +492,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Deluxe Gold"
+      "series": "DELUXE GOLD"
     },
     {
       "code": "H10DLX",
@@ -507,7 +507,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Deluxe Gold"
+      "series": "DELUXE GOLD"
     },
     {
       "code": "H12DLX",
@@ -522,7 +522,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Deluxe Gold"
+      "series": "DELUXE GOLD"
     },
     {
       "code": "H16DLX",
@@ -537,7 +537,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Deluxe Gold"
+      "series": "DELUXE GOLD"
     },
     {
       "code": "2M",
@@ -552,7 +552,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "3M",
@@ -567,7 +567,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "4M",
@@ -582,7 +582,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "6M",
@@ -597,7 +597,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "8M",
@@ -612,7 +612,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "12M",
@@ -627,7 +627,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "16M",
@@ -642,7 +642,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "18M",
@@ -657,7 +657,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Anchor Standard"
+      "series": "REGULAR"
     },
     {
       "code": "3061",
@@ -672,7 +672,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3062",
@@ -687,7 +687,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3063",
@@ -702,7 +702,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3065",
@@ -717,7 +717,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3066",
@@ -732,7 +732,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3051",
@@ -747,7 +747,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3053",
@@ -762,7 +762,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "3052",
@@ -777,7 +777,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30043",
@@ -792,7 +792,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular MCB"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30044",
@@ -807,7 +807,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular MCB"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "81030",
@@ -822,7 +822,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Flatino Series"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30016",
@@ -837,7 +837,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Hi-Class Series"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30038",
@@ -852,7 +852,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Accessories"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30041",
@@ -867,7 +867,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Accessories"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30042",
@@ -882,7 +882,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Accessories"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30031",
@@ -897,7 +897,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Fan Regulators"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "30032",
@@ -912,12 +912,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Fan Regulators"
+      "series": "REGULAR SWITCHES"
     },
     {
       "code": "81001",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "10 AX. 1 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -927,12 +927,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81002",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "10 AX. 2 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -942,12 +942,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81003",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "10 AX. 1 Way Switch with Indicator",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -957,12 +957,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81004",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "10 AX. Bell Push",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -972,12 +972,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81005",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "10 AX. Bell Push with Indicator",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -987,12 +987,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81020",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "20 A. 1 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -1002,12 +1002,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81021",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "20 A. 1 Way Switch with Indicator",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -1017,12 +1017,12 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     },
     {
       "code": "81022",
       "categoryName": "SWITCH & ACCESSORIES",
-      "brand": "HAVERY GOLD",
+      "brand": "HIFI",
       "name": "20 A. 2 Way Switch",
       "colour": "WHITE",
       "packing": "20/1200",
@@ -1032,7 +1032,7 @@
       "icon": "▣",
       "images": [],
       "description": "",
-      "series": "Modular Switches"
+      "series": "FLATINO SWITCHES"
     }
   ],
   "orders": [
