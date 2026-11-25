@@ -26,17 +26,55 @@ export interface MobileStoreSettings {
   brandName: string;
   whatsappNumber: string;
   primaryColor: string;
-  adminPassword?: string;
 }
 
 let customApiUrl: string | null = null;
+let adminSessionToken: string | null = null;
+
+export function clearAdminSession(): void {
+  adminSessionToken = null;
+}
+
+export function getAdminAuthHeaders(): Record<string, string> {
+  return adminSessionToken ? { Authorization: `Bearer ${adminSessionToken}` } : {};
+}
 
 export function setCustomApiUrl(url: string | null) {
-  customApiUrl = url;
+  if (!url || !url.trim()) {
+    customApiUrl = null;
+    return;
+  }
+  const trimmed = url.trim().replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Invalid API URL format. Enter a valid https:// server address.');
+  }
+  const isDev = typeof __DEV__ !== 'undefined' && __DEV__;
+  const isHttpAllowed =
+    isDev &&
+    (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+  if (parsed.protocol !== 'https:' && !isHttpAllowed) {
+    throw new Error('Production API URLs must use HTTPS.');
+  }
+  customApiUrl = parsed.origin + parsed.pathname.replace(/\/+$/, '');
 }
 
 export function getActiveApiUrl(): string {
   return customApiUrl || getApiBaseUrl();
+}
+
+async function adminFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const headers: Record<string, string> = {
+    ...getAdminAuthHeaders(),
+    ...((init.headers as Record<string, string>) || {}),
+  };
+  const res = await fetch(input, { ...init, headers });
+  if (res.status === 401) {
+    adminSessionToken = null;
+  }
+  return res;
 }
 
 export async function verifyAdminAuth(passcode: string): Promise<boolean> {
@@ -48,16 +86,22 @@ export async function verifyAdminAuth(passcode: string): Promise<boolean> {
     });
     if (res.ok) {
       const data = await res.json();
-      return !!data.success;
+      if (data.success && typeof data.token === 'string') {
+        adminSessionToken = data.token;
+        return true;
+      }
     }
   } catch (err) {
     console.warn('Admin auth API error:', err);
   }
-  // Local fallback passcode verification
-  return passcode.trim() === 'admin123';
+  adminSessionToken = null;
+  return false;
 }
 
-export async function resetAdminPassword(recoveryKey: string, newPassword: string): Promise<{ success: boolean; message?: string; error?: string }> {
+export async function resetAdminPassword(
+  recoveryKey: string,
+  newPassword: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
     const res = await fetch(`${getActiveApiUrl()}/api/auth/reset`, {
       method: 'POST',
@@ -71,7 +115,7 @@ export async function resetAdminPassword(recoveryKey: string, newPassword: strin
 }
 
 export async function fetchAdminOrders(): Promise<MobileStoreOrder[]> {
-  const res = await fetch(`${getActiveApiUrl()}/api/orders`);
+  const res = await adminFetch(`${getActiveApiUrl()}/api/orders`);
   if (!res.ok) throw new Error(`Failed to fetch orders: ${res.statusText}`);
   return await res.json();
 }
@@ -80,7 +124,7 @@ export async function updateAdminOrderStatus(
   orderId: string,
   status: MobileStoreOrder['status']
 ): Promise<boolean> {
-  const res = await fetch(`${getActiveApiUrl()}/api/orders`, {
+  const res = await adminFetch(`${getActiveApiUrl()}/api/orders`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ orderId, status }),
@@ -89,13 +133,13 @@ export async function updateAdminOrderStatus(
 }
 
 export async function fetchAdminSettings(): Promise<MobileStoreSettings> {
-  const res = await fetch(`${getActiveApiUrl()}/api/settings`);
+  const res = await adminFetch(`${getActiveApiUrl()}/api/settings`);
   if (!res.ok) throw new Error(`Failed to fetch settings: ${res.statusText}`);
   return await res.json();
 }
 
 export async function updateAdminWhatsAppNumber(whatsappNumber: string): Promise<boolean> {
-  const res = await fetch(`${getActiveApiUrl()}/api/settings`, {
+  const res = await adminFetch(`${getActiveApiUrl()}/api/settings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ whatsappNumber }),
@@ -104,7 +148,7 @@ export async function updateAdminWhatsAppNumber(whatsappNumber: string): Promise
 }
 
 export async function deleteProductByCode(code: string): Promise<boolean> {
-  const res = await fetch(`${getActiveApiUrl()}/api/products?code=${encodeURIComponent(code)}`, {
+  const res = await adminFetch(`${getActiveApiUrl()}/api/products?code=${encodeURIComponent(code)}`, {
     method: 'DELETE',
   });
   return res.ok;
@@ -112,7 +156,7 @@ export async function deleteProductByCode(code: string): Promise<boolean> {
 
 export async function bulkDeleteAdminProducts(codes: string[]): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/products`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/products`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ codes }),
@@ -124,7 +168,7 @@ export async function bulkDeleteAdminProducts(codes: string[]): Promise<boolean>
 }
 
 export async function saveAdminProduct(product: any): Promise<boolean> {
-  const res = await fetch(`${getActiveApiUrl()}/api/products`, {
+  const res = await adminFetch(`${getActiveApiUrl()}/api/products`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(product),
@@ -138,14 +182,13 @@ export interface MobileAdminCustomer {
   name: string;
   phone: string;
   gstin: string;
-  password: string;
   status: 'pending' | 'approved' | 'rejected';
   registeredAt: string;
   approvedAt?: string;
 }
 
 export async function fetchAdminCustomers(): Promise<MobileAdminCustomer[]> {
-  const res = await fetch(`${getActiveApiUrl()}/api/customers`);
+  const res = await adminFetch(`${getActiveApiUrl()}/api/customers`);
   if (!res.ok) throw new Error(`Failed to fetch customers: ${res.statusText}`);
   return await res.json();
 }
@@ -154,7 +197,7 @@ export async function updateAdminCustomerStatus(
   customerId: string,
   status: 'approved' | 'rejected' | 'pending'
 ): Promise<boolean> {
-  const res = await fetch(`${getActiveApiUrl()}/api/customers`, {
+  const res = await adminFetch(`${getActiveApiUrl()}/api/customers`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customerId, status }),
@@ -163,7 +206,7 @@ export async function updateAdminCustomerStatus(
 }
 
 export async function deleteAdminCustomer(customerId: string): Promise<boolean> {
-  const res = await fetch(`${getActiveApiUrl()}/api/customers?id=${encodeURIComponent(customerId)}`, {
+  const res = await adminFetch(`${getActiveApiUrl()}/api/customers?id=${encodeURIComponent(customerId)}`, {
     method: 'DELETE',
   });
   return res.ok;
@@ -171,7 +214,7 @@ export async function deleteAdminCustomer(customerId: string): Promise<boolean> 
 
 export async function bulkDeleteAdminCustomers(customerIds: string[]): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/customers`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/customers`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: customerIds }),
@@ -184,7 +227,7 @@ export async function bulkDeleteAdminCustomers(customerIds: string[]): Promise<b
 
 export async function fetchAdminBrands(): Promise<{ name: string; slug: string; icon?: string }[]> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/brands`);
+    const res = await adminFetch(`${getActiveApiUrl()}/api/brands`);
     if (res.ok) {
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -201,7 +244,7 @@ export async function fetchAdminBrands(): Promise<{ name: string; slug: string; 
 
 export async function saveAdminBrand(name: string, icon?: string): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/brands`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/brands`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: name.trim(), icon: icon || '🏷️' }),
@@ -222,7 +265,7 @@ export interface MobileAdminCategory {
 
 export async function fetchAdminCategories(): Promise<MobileAdminCategory[]> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/categories`);
+    const res = await adminFetch(`${getActiveApiUrl()}/api/categories`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -246,7 +289,7 @@ export async function saveAdminCategory(
   oldName?: string
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/categories`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/categories`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -266,7 +309,7 @@ export async function saveAdminCategory(
 
 export async function deleteAdminCategory(name: string): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/categories?name=${encodeURIComponent(name)}`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/categories?name=${encodeURIComponent(name)}`, {
       method: 'DELETE',
     });
     return res.ok;
@@ -277,7 +320,7 @@ export async function deleteAdminCategory(name: string): Promise<boolean> {
 
 export async function bulkDeleteAdminCategories(names: string[]): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/categories`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/categories`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ names }),
@@ -302,7 +345,7 @@ export interface MobileAdminBanner {
 
 export async function fetchAdminBanners(): Promise<MobileAdminBanner[]> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/banners`);
+    const res = await adminFetch(`${getActiveApiUrl()}/api/banners`);
     if (res.ok) {
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -315,7 +358,7 @@ export async function fetchAdminBanners(): Promise<MobileAdminBanner[]> {
 
 export async function saveAdminBanner(banner: Partial<MobileAdminBanner> & { title: string }): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/banners`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/banners`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(banner),
@@ -328,7 +371,7 @@ export async function saveAdminBanner(banner: Partial<MobileAdminBanner> & { tit
 
 export async function deleteAdminBanner(id: string): Promise<boolean> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/banners?id=${encodeURIComponent(id)}`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/banners?id=${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
     return res.ok;
@@ -339,7 +382,7 @@ export async function deleteAdminBanner(id: string): Promise<boolean> {
 
 export async function uploadAdminImage(base64: string, filename?: string): Promise<string | null> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/upload`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/upload`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -388,7 +431,7 @@ export async function bulkUploadAdminFile(
     } as any);
     formData.append('mode', mode);
 
-    const res = await fetch(`${getActiveApiUrl()}/api/products/bulk?mode=${mode}`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/products/bulk?mode=${mode}`, {
       method: 'POST',
       body: formData,
     });
@@ -418,7 +461,7 @@ export async function bulkImportAdminProducts(
   mode: 'skip' | 'update' = 'skip'
 ): Promise<BulkImportResult> {
   try {
-    const res = await fetch(`${getActiveApiUrl()}/api/products/bulk`, {
+    const res = await adminFetch(`${getActiveApiUrl()}/api/products/bulk`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ products, mode }),
@@ -454,7 +497,8 @@ export async function exportAdminProducts(
 
     const downloadRes = await FileSystem.downloadAsync(
       `${getActiveApiUrl()}/api/products/bulk?action=export&format=${format}`,
-      fileUri
+      fileUri,
+      { headers: getAdminAuthHeaders() }
     );
 
     if (downloadRes.status === 200) {

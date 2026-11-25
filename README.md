@@ -1,9 +1,9 @@
-# 🏆 White-Label Multi-Tenant E-Commerce Platform (v1.1.0)
+# 🏆 White-Label Multi-Tenant E-Commerce Platform (v1.3.0)
 
 A production-grade, single-engine white-label mobile & web e-commerce platform built with **TypeScript**, **React Native / Expo**, **Next.js 15**, and **Supabase**. Designed to spin up fully branded mobile shopping apps (with local APK generation) and web admin dashboards for clients in **under 30 minutes**.
 
 > [!NOTE]
-> For the complete list of features, bug fixes, and upgrade notes, see [RELEASE_NOTES.md](file:///Users/dinesh/Desktop/project/HaveryGold/HG/RELEASE_NOTES.md).
+> For the complete list of features, security enhancements, bug fixes, and upgrade notes, see [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ---
 
@@ -14,7 +14,7 @@ A production-grade, single-engine white-label mobile & web e-commerce platform b
   ```bash
   npm run build:client -- --tenant=havery-gold
   ```
-  Generates native Android manifests, branded assets, colors, and builds `dist/apk/<tenant>-v1.1.0-release.apk`.
+  Generates native Android manifests, branded assets, colors, and builds `dist/apk/<tenant>-v1.3.0-release.apk`.
 - **Complete Supabase Isolation**: Zero data co-mingling. Each client owns their own dedicated Supabase database on the free tier with Row Level Security (RLS) and signed storage URLs.
 - **67 Pre-Loaded Catalog Products**: Complete electrical catalog across 3 categories (`METAL BOX`, `DISTRIBUTION BOX`, `SWITCH & ACCESSORIES`) with 12 distinct Series and real-time 18% GST and custom discount calculations.
 - **Universal Mobile Compatibility**: 100% responsive across all Android brands (Samsung, Xiaomi, Oppo, Vivo, OnePlus, Pixel) and screen formats (small 320-360px phones, foldables, tablets).

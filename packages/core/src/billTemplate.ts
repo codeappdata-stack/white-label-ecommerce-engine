@@ -125,8 +125,16 @@ export function formatItemPrintName(
   return parts.join(' ').replace(/\s+/g, ' ').trim() || description || 'Item';
 }
 
+export interface OrderSlipMargins {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+}
+
 export interface BuildOrderSlipParams {
   paperSize?: 'A6' | 'A5';
+  margins?: OrderSlipMargins;
   orderNumber: string;
   orderDate?: string;
   billingMode?: 'with_bill' | 'without_bill';
@@ -185,6 +193,16 @@ export function chunkSlipItems(items: SlipItem[], paperSize: 'A6' | 'A5' = 'A6')
  * 
  * Density calibrated to fit up to 26 items on a single A6 page (saves maximum paper).
  */
+export function escapeHtml(value: unknown): string {
+  const str = value === null || value === undefined ? '' : String(value);
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function buildOrderSlipHtml(params: BuildOrderSlipParams): string {
   const paperSize = params.paperSize || 'A6';
   const isWithBill = params.billingMode === 'with_bill';
@@ -233,12 +251,14 @@ export function buildOrderSlipHtml(params: BuildOrderSlipParams): string {
 
     const rowsHtml = pageItems.map((item) => {
       globalIndex += 1;
-      const unit = item.unit || 'Nos';
+      const unit = escapeHtml(item.unit || 'Nos');
+      const itemName = escapeHtml(item.name);
+      const qtyNum = Number(item.quantity) || 0;
       return `
         <tr>
           <td class="col-sn">${globalIndex}</td>
-          <td class="col-desc">${item.name}</td>
-          <td class="col-qty">${item.quantity} ${unit}</td>
+          <td class="col-desc">${itemName}</td>
+          <td class="col-qty">${qtyNum} ${unit}</td>
           <td class="col-amt">${fmtAmt(Number(item.amount) || 0)}</td>
         </tr>
       `;
@@ -274,22 +294,29 @@ export function buildOrderSlipHtml(params: BuildOrderSlipParams): string {
       `;
     }
 
+    const safeCustomerName = escapeHtml((params.customerName || '').toUpperCase());
+    const safeCustomerCode = params.customerCode ? escapeHtml(params.customerCode) : '';
+    const safeCustomerGstin = params.customerGstin ? escapeHtml(params.customerGstin) : '';
+    const safeCustomerPhone = params.customerPhone ? escapeHtml(params.customerPhone) : '';
+    const safeOrderNumber = escapeHtml(params.orderNumber);
+    const safeFormattedDate = escapeHtml(formattedDate);
+
     return `
       <div class="slip-page ${paperSize.toLowerCase()}">
         <div class="top-header-row">
           <div class="customer-to-block">
             <div class="to-text">To,</div>
-            <div class="customer-name">${params.customerName.toUpperCase()}</div>
-            ${params.customerCode ? `<div class="customer-sub">Code: ${params.customerCode}</div>` : ''}
-            ${params.customerGstin ? `<div class="customer-sub">GSTIN: ${params.customerGstin}</div>` : ''}
-            ${params.customerPhone ? `<div class="customer-sub">Mob: +${params.customerPhone}</div>` : ''}
+            <div class="customer-name">${safeCustomerName}</div>
+            ${safeCustomerCode ? `<div class="customer-sub">Code: ${safeCustomerCode}</div>` : ''}
+            ${safeCustomerGstin ? `<div class="customer-sub">GSTIN: ${safeCustomerGstin}</div>` : ''}
+            ${safeCustomerPhone ? `<div class="customer-sub">Mob: +${safeCustomerPhone}</div>` : ''}
           </div>
 
           <div class="title-and-meta-block">
             <div class="copy-badge">Copy ${pageNum} of ${totalPages}</div>
-            <div class="doc-title">${docTitle}</div>
-            <div class="doc-meta-line">${docNumberLabel} &nbsp;<strong>${params.orderNumber}</strong></div>
-            <div class="doc-meta-line">Date &nbsp;<strong>${formattedDate}</strong></div>
+            <div class="doc-title">${escapeHtml(docTitle)}</div>
+            <div class="doc-meta-line">${escapeHtml(docNumberLabel)} &nbsp;<strong>${safeOrderNumber}</strong></div>
+            <div class="doc-meta-line">Date &nbsp;<strong>${safeFormattedDate}</strong></div>
           </div>
         </div>
 
@@ -316,17 +343,26 @@ export function buildOrderSlipHtml(params: BuildOrderSlipParams): string {
   }).join('');
 
   // Styles calibrated for exact A6 (105x148mm) & A5 (148x210mm) paper output
+  // Safe print margins: A6 defaults (T/B 3mm, L/R 5mm), A5 defaults (T/B 5mm, L/R 7mm), overridable by admin
   const isA6 = paperSize === 'A6';
+  const clampMm = (val: unknown, fallback: number): number => {
+    const num = Number(val);
+    return Number.isFinite(num) && num >= 0 && num <= 25 ? Number(num.toFixed(2)) : fallback;
+  };
+  const padTop = clampMm(params.margins?.top, isA6 ? 3 : 5);
+  const padBottom = clampMm(params.margins?.bottom, isA6 ? 3 : 5);
+  const padLeft = clampMm(params.margins?.left, isA6 ? 5 : 7);
+  const padRight = clampMm(params.margins?.right, isA6 ? 5 : 7);
 
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${docTitle} - #${params.orderNumber}</title>
+  <title>${escapeHtml(docTitle)} - #${escapeHtml(params.orderNumber)}</title>
   <style>
     @page {
       size: ${isA6 ? '105mm 148mm' : '148mm 210mm'};
-      margin: ${isA6 ? '3mm' : '5mm'};
+      margin: 0;
     }
     * {
       box-sizing: border-box;
@@ -342,10 +378,23 @@ export function buildOrderSlipHtml(params: BuildOrderSlipParams): string {
     }
     .slip-page {
       width: 100%;
+      margin: 0 auto;
       box-sizing: border-box;
-      padding: ${isA6 ? '2mm 3mm' : '4mm 6mm'};
+      padding: ${padTop}mm ${padRight}mm ${padBottom}mm ${padLeft}mm;
       page-break-after: always;
       position: relative;
+    }
+    @media print {
+      .slip-page.a6 {
+        width: 105mm;
+        max-width: 100%;
+        margin: 0 auto;
+      }
+      .slip-page.a5 {
+        width: 148mm;
+        max-width: 100%;
+        margin: 0 auto;
+      }
     }
     .slip-page:last-child {
       page-break-after: auto;

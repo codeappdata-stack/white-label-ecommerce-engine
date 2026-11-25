@@ -8,7 +8,7 @@ import {
   GeneratedPdfResult,
   EstimateItem,
 } from '@/lib/pdfEstimateGenerator';
-import { PrintDensity, DocumentType, PRINT_CONFIG } from '@/lib/printConfig';
+import { PrintDensity, DocumentType, PRINT_CONFIG, PrintMargins, DEFAULT_A6_MARGINS } from '@/lib/printConfig';
 import { activeTenantConfig } from '@/lib/tenant';
 
 export interface PrintOrderData {
@@ -118,9 +118,10 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
   // Density setting: 'compact' | 'normal' | 'large'
   const [density, setDensity] = useState<PrintDensity>('compact');
 
-  // Fine-tuning offsets (mm)
+  // Fine-tuning offsets & margins (mm)
   const [fineX, setFineX] = useState<number>(0);
   const [fineY, setFineY] = useState<number>(0);
+  const [margins, setMargins] = useState<PrintMargins>(DEFAULT_A6_MARGINS);
   const [showBorder, setShowBorder] = useState<boolean>(false);
   const [allowWrapping, setAllowWrapping] = useState<boolean>(false);
 
@@ -141,6 +142,16 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
       const savedFineY = localStorage.getItem('hg_print_fine_y');
       if (savedFineY !== null) {
         setFineY(Number(savedFineY) || 0);
+      }
+      const savedMargins = localStorage.getItem('hg_print_a6_margins_v1');
+      if (savedMargins) {
+        const parsed = JSON.parse(savedMargins);
+        setMargins({
+          top: Number.isFinite(Number(parsed.top)) ? Number(parsed.top) : DEFAULT_A6_MARGINS.top,
+          bottom: Number.isFinite(Number(parsed.bottom)) ? Number(parsed.bottom) : DEFAULT_A6_MARGINS.bottom,
+          left: Number.isFinite(Number(parsed.left)) ? Number(parsed.left) : DEFAULT_A6_MARGINS.left,
+          right: Number.isFinite(Number(parsed.right)) ? Number(parsed.right) : DEFAULT_A6_MARGINS.right,
+        });
       }
       const savedBorder = localStorage.getItem('hg_print_show_border');
       if (savedBorder !== null) {
@@ -170,6 +181,24 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
     setFineY(val);
     try {
       localStorage.setItem('hg_print_fine_y', String(val));
+    } catch {}
+  };
+
+  const updateMargin = (side: keyof PrintMargins, val: number) => {
+    const clamped = Math.max(0, Math.min(20, Number.isFinite(val) ? Number(val.toFixed(1)) : 0));
+    setMargins((prev) => {
+      const next = { ...prev, [side]: clamped };
+      try {
+        localStorage.setItem('hg_print_a6_margins_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const resetMargins = () => {
+    setMargins(DEFAULT_A6_MARGINS);
+    try {
+      localStorage.setItem('hg_print_a6_margins_v1', JSON.stringify(DEFAULT_A6_MARGINS));
     } catch {}
   };
 
@@ -212,7 +241,7 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
     if (!isOpen) return null;
 
     if (activeTab === 'alignment') {
-      return generateAlignmentTestPdf(fineX, fineY);
+      return generateAlignmentTestPdf(fineX, fineY, margins);
     }
 
     const isTax = docType === 'Tax Invoice';
@@ -237,6 +266,7 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
       density,
       fineOffsetXmm: fineX,
       fineOffsetYmm: fineY,
+      margins,
       allowWrapping,
       showBoxBorder: showBorder,
     });
@@ -249,9 +279,25 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
     density,
     fineX,
     fineY,
+    margins,
     allowWrapping,
     showBorder,
   ]);
+
+  const isOpenRef = isOpen;
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpenRef || !pdfResult?.blob) {
+      setPreviewBlobUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(pdfResult.blob);
+    setPreviewBlobUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [isOpenRef, pdfResult]);
 
   if (!isOpen) return null;
 
@@ -440,19 +486,57 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
             </label>
           </div>
 
-          {/* Actual size hint badge */}
-          <div className="bg-amber-100/80 border border-amber-300 text-amber-900 px-2.5 py-0.5 rounded text-[11px] font-bold">
-            💡 Print at "100% / Actual Size" (no fit-to-page)
+          {/* Inner Print Margins (mm) */}
+          <div className="w-full pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-bold text-slate-900 flex items-center space-x-1">
+                <span>📏</span>
+                <span>A6 Page Margins (mm):</span>
+              </span>
+              {(['top', 'bottom', 'left', 'right'] as const).map((side) => (
+                <div key={side} className="flex items-center space-x-1">
+                  <label htmlFor={`a6-margin-${side}`} className="capitalize font-semibold text-slate-600">
+                    {side}:
+                  </label>
+                  <input
+                    id={`a6-margin-${side}`}
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="20"
+                    value={margins[side]}
+                    onChange={(e) => updateMargin(side, parseFloat(e.target.value))}
+                    className="w-14 px-1.5 py-0.5 border border-slate-300 rounded text-center font-mono font-bold text-xs bg-white"
+                  />
+                </div>
+              ))}
+              {(margins.top !== DEFAULT_A6_MARGINS.top ||
+                margins.bottom !== DEFAULT_A6_MARGINS.bottom ||
+                margins.left !== DEFAULT_A6_MARGINS.left ||
+                margins.right !== DEFAULT_A6_MARGINS.right) && (
+                <button
+                  onClick={resetMargins}
+                  className="text-xs text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer"
+                >
+                  ↺ Reset Margins
+                </button>
+              )}
+            </div>
+
+            {/* Actual size hint badge */}
+            <div className="bg-amber-100/80 border border-amber-300 text-amber-900 px-2.5 py-0.5 rounded text-[11px] font-bold">
+              💡 Print at "100% / Actual Size" (no fit-to-page)
+            </div>
           </div>
         </div>
 
         {/* Live PDF Preview Pane */}
         <div className="flex-1 min-h-[350px] sm:min-h-[460px] overflow-hidden bg-slate-100 flex flex-col items-center justify-center p-2 sm:p-3">
-          {pdfResult?.dataUri ? (
+          {previewBlobUrl || pdfResult?.dataUri ? (
             <div className="w-full h-full min-h-[340px] sm:max-h-[64vh] bg-white shadow-lg border border-slate-300 rounded-xl overflow-hidden flex flex-col">
               <iframe
                 title="A4 Centered PDF Preview"
-                src={pdfResult.dataUri}
+                src={previewBlobUrl || pdfResult?.dataUri}
                 className="w-full h-full min-h-[340px] border-none"
               />
             </div>
@@ -477,7 +561,7 @@ export function PrintEstimateModal({ order, isOpen, onClose }: PrintEstimateModa
               </strong>
             </span>
             <span>
-              📐 Box Area: <strong className="text-slate-900">105 × 148 mm</strong> (Centered on A4)
+              📐 Box Area: <strong className="text-slate-900">105 × 148 mm</strong> (Centered on A4 • Margins: T:{margins.top} B:{margins.bottom} L:{margins.left} R:{margins.right}mm)
             </span>
           </div>
 

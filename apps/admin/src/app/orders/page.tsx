@@ -5,6 +5,7 @@ import { formatCurrency, OrderStatus, buildOrderSlipHtml, SlipItem, formatItemPr
 import { activeTenantConfig } from '@/lib/tenant';
 import { TableSkeleton } from '@/components/Skeletons';
 import { PrintEstimateModal } from '@/components/PrintEstimateModal';
+import { DEFAULT_A5_MARGINS, DEFAULT_A6_MARGINS, PrintMargins } from '@/lib/printConfig';
 import { SAMPLE_ORDER_0121 } from '@/lib/sampleOrder';
 
 interface AdminOrder {
@@ -109,8 +110,56 @@ export default function OrdersManagementPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedPrintOrder, setSelectedPrintOrder] = useState<AdminOrder | null>(null);
   const [printPaperSize, setPrintPaperSize] = useState<'A6' | 'A5'>('A6');
+  const [slipMargins, setSlipMargins] = useState<{ A6: PrintMargins; A5: PrintMargins }>({
+    A6: DEFAULT_A6_MARGINS,
+    A5: DEFAULT_A5_MARGINS,
+  });
   const [selectedEstimateOrder, setSelectedEstimateOrder] = useState<any | null>(null);
   const [catalogMap, setCatalogMap] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('hg_slip_margins_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const pick = (src: any, def: PrintMargins): PrintMargins => ({
+          top: Number.isFinite(Number(src?.top)) ? Number(src.top) : def.top,
+          bottom: Number.isFinite(Number(src?.bottom)) ? Number(src.bottom) : def.bottom,
+          left: Number.isFinite(Number(src?.left)) ? Number(src.left) : def.left,
+          right: Number.isFinite(Number(src?.right)) ? Number(src.right) : def.right,
+        });
+        setSlipMargins({
+          A6: pick(parsed?.A6, DEFAULT_A6_MARGINS),
+          A5: pick(parsed?.A5, DEFAULT_A5_MARGINS),
+        });
+      }
+    } catch {}
+  }, []);
+
+  const updateSlipMargin = (paper: 'A6' | 'A5', side: keyof PrintMargins, val: number) => {
+    const clamped = Math.max(0, Math.min(25, Number.isFinite(val) ? Number(val.toFixed(1)) : 0));
+    setSlipMargins((prev) => {
+      const next = {
+        ...prev,
+        [paper]: { ...prev[paper], [side]: clamped },
+      };
+      try {
+        localStorage.setItem('hg_slip_margins_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const resetSlipMargins = (paper: 'A6' | 'A5') => {
+    const def = paper === 'A6' ? DEFAULT_A6_MARGINS : DEFAULT_A5_MARGINS;
+    setSlipMargins((prev) => {
+      const next = { ...prev, [paper]: def };
+      try {
+        localStorage.setItem('hg_slip_margins_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     fetch('/api/products')
@@ -132,6 +181,7 @@ export default function OrdersManagementPage() {
     const slipItems = parseOrderItems(order, catalogMap);
     const html = buildOrderSlipHtml({
       paperSize,
+      margins: slipMargins[paperSize],
       orderNumber: order.orderNumber,
       orderDate: order.createdAt,
       billingMode: order.billingMode,
@@ -146,16 +196,23 @@ export default function OrdersManagementPage() {
       brandName: activeTenantConfig.brandName,
     });
 
-    const printWindow = window.open('', '_blank', 'width=700,height=900');
-    if (printWindow) {
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
-      printWindow.focus();
+    const printFrame = document.createElement('iframe');
+    printFrame.style.position = 'fixed';
+    printFrame.style.right = '0';
+    printFrame.style.bottom = '0';
+    printFrame.style.width = '0';
+    printFrame.style.height = '0';
+    printFrame.style.border = '0';
+    printFrame.setAttribute('sandbox', 'allow-modals allow-same-origin');
+    printFrame.srcdoc = html;
+    printFrame.onload = () => {
       setTimeout(() => {
-        printWindow.print();
+        printFrame.contentWindow?.focus();
+        printFrame.contentWindow?.print();
+        setTimeout(() => printFrame.remove(), 1000);
       }, 250);
-    }
+    };
+    document.body.appendChild(printFrame);
   };
 
   const fetchLiveOrders = async () => {
@@ -601,6 +658,37 @@ export default function OrdersManagementPage() {
               </span>
             </div>
 
+            {/* Editable Print Margins for A6 / A5 */}
+            <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-bold text-slate-900">📏 {printPaperSize} Print Margins (mm):</span>
+                {(['top', 'bottom', 'left', 'right'] as const).map((side) => (
+                  <div key={side} className="flex items-center space-x-1">
+                    <label htmlFor={`slip-margin-${side}`} className="capitalize font-semibold text-slate-600">
+                      {side}:
+                    </label>
+                    <input
+                      id={`slip-margin-${side}`}
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="25"
+                      value={slipMargins[printPaperSize][side]}
+                      onChange={(e) => updateSlipMargin(printPaperSize, side, parseFloat(e.target.value))}
+                      className="w-14 px-1.5 py-0.5 border border-slate-300 rounded text-center font-mono font-bold text-xs bg-white"
+                    />
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => resetSlipMargins(printPaperSize)}
+                className="text-xs text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer"
+              >
+                ↺ Reset {printPaperSize} Default
+              </button>
+            </div>
+
             {/* Live Slip Preview */}
             <div className="flex-1 overflow-y-auto p-4 bg-slate-100 flex justify-center">
               <div
@@ -612,8 +700,10 @@ export default function OrdersManagementPage() {
               >
                 <iframe
                   title="Slip Preview"
+                  sandbox="allow-same-origin"
                   srcDoc={buildOrderSlipHtml({
                     paperSize: printPaperSize,
+                    margins: slipMargins[printPaperSize],
                     orderNumber: selectedPrintOrder.orderNumber,
                     orderDate: selectedPrintOrder.createdAt,
                     billingMode: selectedPrintOrder.billingMode,

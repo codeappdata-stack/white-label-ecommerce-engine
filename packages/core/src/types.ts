@@ -57,6 +57,23 @@ export interface TenantConfig {
   store: TenantStoreSettings;
 }
 
+/**
+ * Client-safe tenant configuration excluding server-only secrets.
+ */
+export interface PublicTenantConfig {
+  id: string;
+  brandName: string;
+  tagline: string;
+  androidPackageId: string;
+  version: string;
+  buildNumber: number;
+  theme: TenantTheme;
+  contact: TenantContact;
+  supabase: Omit<TenantSupabaseConfig, 'serviceRoleKey'>;
+  firebase: Omit<TenantFirebaseConfig, 'clientEmail' | 'privateKey'>;
+  store: TenantStoreSettings;
+}
+
 export interface Category {
   id: string;
   name: string;

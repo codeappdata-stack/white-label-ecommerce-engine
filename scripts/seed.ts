@@ -3,6 +3,7 @@ import * as path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { HAVERY_GOLD_CATEGORIES, HAVERY_GOLD_PRODUCTS } from '../packages/database/src/seeds/havery-gold-38-products';
 import { TenantConfigSchema } from '../packages/core/src/schemas';
+import { escapeSqlLiteral, resolveSafeTenantPaths } from './tenant-utils';
 
 interface SeedCliArgs {
   tenant: string;
@@ -12,25 +13,24 @@ function parseArgs(): SeedCliArgs {
   const args = process.argv.slice(2);
   let tenant = process.env.APP_TENANT || 'havery-gold';
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
+    const arg = args[i] || '';
     if (arg.startsWith('--tenant=')) {
-      tenant = arg.split('=')[1];
+      tenant = arg.split('=')[1] || '';
     } else if (arg === '--tenant' && args[i + 1]) {
-      tenant = args[++i];
+      tenant = args[++i] || '';
     }
   }
   return { tenant };
 }
 
 async function main() {
-  const { tenant } = parseArgs();
+  const { tenant: rawTenant } = parseArgs();
   const rootDir = path.resolve(__dirname, '..');
-  const tenantDir = path.join(rootDir, 'tenants', tenant);
-  const configFile = path.join(tenantDir, 'tenant.config.ts');
+  const { tenant, tenantDir, configFile } = resolveSafeTenantPaths(rootDir, rawTenant);
 
   console.log('\n======================================================');
   console.log(`🌱 SEED DATA PIPELINE: [${tenant.toUpperCase()}]`);
-  console.log(`Loading 38 Havery Gold catalog items...`);
+  console.log('Loading 38 Havery Gold catalog items...');
   console.log('======================================================\n');
 
   if (!fs.existsSync(configFile)) {
@@ -46,7 +46,7 @@ async function main() {
   console.log(`Total Categories:    ${HAVERY_GOLD_CATEGORIES.length}`);
   console.log(`Total Products:      ${HAVERY_GOLD_PRODUCTS.length} items`);
 
-  // Generate an idempotent SQL seed file for Supabase SQL Editor
+  // Generate an idempotent SQL seed file for Supabase SQL Editor with escaped literals
   const sqlLines: string[] = [
     `-- ==============================================================================`,
     `-- Seed Data for Tenant: ${config.brandName} (${config.id})`,
@@ -60,7 +60,7 @@ async function main() {
   for (const cat of HAVERY_GOLD_CATEGORIES) {
     sqlLines.push(
       `INSERT INTO public.categories (name, slug, icon, sort_order, is_active)` +
-      ` VALUES ('${cat.name.replace(/'/g, "''")}', '${cat.slug}', '${cat.icon}', ${cat.sortOrder}, true)` +
+      ` VALUES ('${escapeSqlLiteral(cat.name)}', '${escapeSqlLiteral(cat.slug)}', '${escapeSqlLiteral(cat.icon || '▦')}', ${cat.sortOrder}, true)` +
       ` ON CONFLICT (name) DO UPDATE SET sort_order = EXCLUDED.sort_order, icon = EXCLUDED.icon;`
     );
   }
@@ -72,14 +72,14 @@ async function main() {
     sqlLines.push(
       `INSERT INTO public.products (code, category_id, name, description, list_price, discount_pct, gst_rate, icon, stock_qty, is_active)` +
       ` VALUES (` +
-      `'${prod.code}', ` +
-      `(SELECT id FROM public.categories WHERE name = '${prod.categoryName.replace(/'/g, "''")}'), ` +
-      `'${prod.name.replace(/'/g, "''")}', ` +
-      `'${prod.description.replace(/'/g, "''")}', ` +
+      `'${escapeSqlLiteral(prod.code)}', ` +
+      `(SELECT id FROM public.categories WHERE name = '${escapeSqlLiteral(prod.categoryName)}'), ` +
+      `'${escapeSqlLiteral(prod.name)}', ` +
+      `'${escapeSqlLiteral(prod.description)}', ` +
       `${prod.listPrice.toFixed(2)}, ` +
       `${prod.discountPct.toFixed(2)}, ` +
       `${prod.gstRate.toFixed(2)}, ` +
-      `'${prod.icon}', ` +
+      `'${escapeSqlLiteral(prod.icon || '▣')}', ` +
       `100, ` +
       `true` +
       `)` +
@@ -100,21 +100,23 @@ async function main() {
   console.log(`\n📄 Generated direct SQL seed script:`);
   console.log(`   👉 ${sqlOutPath}`);
 
-  // If live serviceRoleKey or anonKey is present and not dummy, attempt live insertion
-  const supabaseKey = config.supabase.serviceRoleKey || config.supabase.anonKey;
-  const isDemoKey = supabaseKey.includes('demo') || config.supabase.url.includes('demo');
+  // Require an explicit serviceRoleKey (never fall back to anonKey for privileged seed operations)
+  const serviceRoleKey = config.supabase.serviceRoleKey;
+  const isDemoKey =
+    !serviceRoleKey ||
+    serviceRoleKey.includes('demo') ||
+    config.supabase.url.includes('demo');
 
   if (isDemoKey) {
-    console.log('\n⚠️  Notice: Demo / Placeholder Supabase keys detected.');
+    console.log('\n⚠️  Notice: Demo URL or missing SUPABASE_SERVICE_ROLE_KEY detected.');
     console.log('   The seed SQL script has been generated at the path above.');
-    console.log('   Once your Supabase project is active, add your keys to .env and run:');
+    console.log('   Once your Supabase project is active, configure SUPABASE_SERVICE_ROLE_KEY and run:');
     console.log(`   npm run seed -- --tenant=${tenant}`);
   } else {
     try {
-      console.log('\nConnecting to live Supabase instance...');
-      const supabase = createClient(config.supabase.url, supabaseKey);
+      console.log('\nConnecting to live Supabase instance with service role key...');
+      const supabase = createClient(config.supabase.url, serviceRoleKey);
 
-      // 1. Seed categories
       console.log('Seeding categories...');
       for (const cat of HAVERY_GOLD_CATEGORIES) {
         const { error } = await supabase.from('categories').upsert({
@@ -127,14 +129,12 @@ async function main() {
         if (error) throw error;
       }
 
-      // Fetch created categories to resolve IDs
       const { data: dbCategories, error: fetchErr } = await supabase.from('categories').select('id, name');
       if (fetchErr) throw fetchErr;
 
       const catMap = new Map<string, string>();
       dbCategories?.forEach((c: any) => catMap.set(c.name, c.id));
 
-      // 2. Seed products
       console.log('Seeding 38 products...');
       for (const prod of HAVERY_GOLD_PRODUCTS) {
         const catId = catMap.get(prod.categoryName);
@@ -160,7 +160,8 @@ async function main() {
 
       console.log('✅ Live Supabase database seeded successfully!');
     } catch (err: any) {
-      console.warn(`Could not seed live Supabase directly (${err.message}). Seed SQL file is ready for manual execution.`);
+      console.error(`❌ Could not seed live Supabase (${err.message}).`);
+      process.exit(1);
     }
   }
 

@@ -1,44 +1,71 @@
 import { NextResponse } from 'next/server';
-import { getProducts, saveProduct, deleteProduct, bulkDeleteProducts, bulkSaveProducts } from '@/lib/store';
+import { getProducts, saveProduct, bulkDeleteProducts, bulkSaveProducts } from '@/lib/store';
 import { SeedProduct } from '@hg/database';
+import { jsonError, requireAdminAuth } from '@/lib/auth';
+import { corsHeadersFor } from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'GET, POST, DELETE, OPTIONS';
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
 }
 
-export async function GET() {
-  const products = getProducts();
-  return NextResponse.json(products, { headers: corsHeaders });
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const limitParam = searchParams.get('limit');
+    const offsetParam = searchParams.get('offset');
+    let products = getProducts();
+    if (limitParam) {
+      const limit = Math.min(1000, Math.max(1, parseInt(limitParam, 10) || 200));
+      const offset = Math.max(0, parseInt(offsetParam || '0', 10) || 0);
+      products = products.slice(offset, offset + limit);
+    }
+    return NextResponse.json(products, { headers: corsHeadersFor(req, METHODS) });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Unable to load products');
+  }
 }
 
 export async function POST(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json();
 
-    // Check if bulk array
     if (Array.isArray(body)) {
+      if (body.length > 5000) {
+        return NextResponse.json(
+          { error: 'Maximum 5000 products per bulk operation' },
+          { status: 400, headers: auth.corsHeaders }
+        );
+      }
       const updated = bulkSaveProducts(body as SeedProduct[]);
-      return NextResponse.json({ success: true, count: body.length, products: updated }, { headers: corsHeaders });
+      return NextResponse.json(
+        { success: true, count: body.length, products: updated },
+        { headers: auth.corsHeaders }
+      );
     }
 
-    if (!body.code || !body.name || !body.listPrice) {
-      return NextResponse.json({ error: 'Missing required product fields' }, { status: 400, headers: corsHeaders });
+    if (!body?.code || !body?.name || !body?.listPrice) {
+      return NextResponse.json(
+        { error: 'Missing required product fields' },
+        { status: 400, headers: auth.corsHeaders }
+      );
     }
 
     const updated = saveProduct(body as SeedProduct);
-    return NextResponse.json({ success: true, products: updated }, { headers: corsHeaders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+    return NextResponse.json({ success: true, products: updated }, { headers: auth.corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to save product');
   }
 }
 
 export async function DELETE(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const code = searchParams.get('code');
@@ -52,21 +79,29 @@ export async function DELETE(req: Request) {
     } else {
       try {
         const body = await req.json();
-        if (Array.isArray(body.codes)) {
-          codes = body.codes.map((s: any) => String(s).trim()).filter(Boolean);
-        } else if (body.code) {
+        if (Array.isArray(body?.codes)) {
+          codes = body.codes.map((s: unknown) => String(s).trim()).filter(Boolean);
+        } else if (body?.code) {
           codes = [String(body.code).trim()];
         }
-      } catch {}
+      } catch {
+        // Ignore empty JSON body
+      }
     }
 
-    if (codes.length === 0) {
-      return NextResponse.json({ error: 'Product code(s) required' }, { status: 400, headers: corsHeaders });
+    if (codes.length === 0 || codes.length > 1000) {
+      return NextResponse.json(
+        { error: 'Between 1 and 1000 product code(s) required' },
+        { status: 400, headers: auth.corsHeaders }
+      );
     }
 
     const updated = bulkDeleteProducts(codes);
-    return NextResponse.json({ success: true, count: codes.length, products: updated }, { headers: corsHeaders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+    return NextResponse.json(
+      { success: true, count: codes.length, products: updated },
+      { headers: auth.corsHeaders }
+    );
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to delete product(s)');
   }
 }

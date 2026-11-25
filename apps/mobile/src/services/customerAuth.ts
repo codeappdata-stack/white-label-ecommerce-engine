@@ -8,29 +8,67 @@ export interface CustomerProfile {
   phone: string;
   gstin?: string;
   status: 'pending' | 'approved' | 'rejected';
-  password?: string;
   registeredAt?: string;
 }
 
+interface PersistedCustomerSession {
+  customer: CustomerProfile;
+  token?: string;
+}
+
 const getSessionFile = () => {
-  const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
+  const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
   return `${dir}customer_session.json`;
 };
 
 const WEB_STORAGE_KEY = 'hg_customer_session';
+let cachedCustomerToken: string | null = null;
+
+function sanitizeProfile(raw: any): CustomerProfile | null {
+  if (!raw || typeof raw !== 'object' || !raw.id || !raw.phone) return null;
+  return {
+    id: String(raw.id),
+    customerCode: raw.customerCode ? String(raw.customerCode) : undefined,
+    name: String(raw.name || ''),
+    phone: String(raw.phone),
+    gstin: raw.gstin ? String(raw.gstin) : undefined,
+    status: raw.status === 'approved' || raw.status === 'rejected' ? raw.status : 'pending',
+    registeredAt: raw.registeredAt ? String(raw.registeredAt) : undefined,
+  };
+}
+
+export async function getCustomerAuthHeaders(): Promise<Record<string, string>> {
+  if (cachedCustomerToken) {
+    return { Authorization: `Bearer ${cachedCustomerToken}` };
+  }
+  await loadCustomerSession();
+  return cachedCustomerToken ? { Authorization: `Bearer ${cachedCustomerToken}` } : {};
+}
 
 /**
- * Saves customer session to device
+ * Saves customer profile and signed token without plaintext passwords.
  */
-export async function saveCustomerSession(customer: CustomerProfile): Promise<void> {
+export async function saveCustomerSession(
+  customer: CustomerProfile,
+  token?: string
+): Promise<void> {
+  const safeCustomer = sanitizeProfile(customer);
+  if (!safeCustomer) return;
+  if (token) cachedCustomerToken = token;
+
+  const payload: PersistedCustomerSession = {
+    customer: safeCustomer,
+    token: token || cachedCustomerToken || undefined,
+  };
+
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(WEB_STORAGE_KEY, JSON.stringify(customer));
+      window.localStorage.setItem(WEB_STORAGE_KEY, JSON.stringify(payload));
     }
 
     const filePath = getSessionFile();
     if (filePath) {
-      await FileSystem.writeAsStringAsync(filePath, JSON.stringify(customer));
+      await FileSystem.writeAsStringAsync(filePath, JSON.stringify(payload));
     }
   } catch (err) {
     console.warn('Could not save customer session:', err);
@@ -38,23 +76,34 @@ export async function saveCustomerSession(customer: CustomerProfile): Promise<vo
 }
 
 /**
- * Loads saved customer session from device
+ * Loads saved customer session from device.
  */
 export async function loadCustomerSession(): Promise<CustomerProfile | null> {
   try {
+    let parsed: any = null;
     if (typeof window !== 'undefined' && window.localStorage) {
       const stored = window.localStorage.getItem(WEB_STORAGE_KEY);
-      if (stored) return JSON.parse(stored);
+      if (stored) parsed = JSON.parse(stored);
     }
 
-    const filePath = getSessionFile();
-    if (filePath) {
-      const info = await FileSystem.getInfoAsync(filePath);
-      if (info.exists) {
-        const raw = await FileSystem.readAsStringAsync(filePath);
-        return JSON.parse(raw);
+    if (!parsed) {
+      const filePath = getSessionFile();
+      if (filePath) {
+        const info = await FileSystem.getInfoAsync(filePath);
+        if (info.exists) {
+          const raw = await FileSystem.readAsStringAsync(filePath);
+          parsed = JSON.parse(raw);
+        }
       }
     }
+
+    if (!parsed) return null;
+    if (parsed.customer) {
+      cachedCustomerToken = typeof parsed.token === 'string' ? parsed.token : null;
+      return sanitizeProfile(parsed.customer);
+    }
+    // Legacy format migration: strip password and return clean profile
+    return sanitizeProfile(parsed);
   } catch (err) {
     console.warn('Could not load customer session:', err);
   }
@@ -65,6 +114,7 @@ export async function loadCustomerSession(): Promise<CustomerProfile | null> {
  * Clears customer session (Logout)
  */
 export async function clearCustomerSession(): Promise<void> {
+  cachedCustomerToken = null;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.removeItem(WEB_STORAGE_KEY);
@@ -83,28 +133,26 @@ export async function clearCustomerSession(): Promise<void> {
 }
 
 /**
- * Silently refreshes customer profile from the server to check for admin approval
+ * Silently refreshes only the signed-in customer's own profile status via /api/customers/me.
+ * Clears stored session if server rejects/revokes the token.
  */
-export async function syncCustomerStatus(phone: string): Promise<CustomerProfile | null> {
+export async function syncCustomerStatus(_phone?: string): Promise<CustomerProfile | null> {
+  const existing = await loadCustomerSession();
+  const headers = await getCustomerAuthHeaders();
+  if (!headers.Authorization) {
+    return existing;
+  }
+
   try {
-    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
-    const res = await fetch(`${getApiBaseUrl()}/api/customers`);
+    const res = await fetch(`${getApiBaseUrl()}/api/customers/me`, { headers });
+    if (res.status === 401 || res.status === 403) {
+      await clearCustomerSession();
+      return null;
+    }
     if (res.ok) {
-      const customers: any[] = await res.json();
-      const match = customers.find(
-        (c) => (c.phone || '').replace(/[^0-9]/g, '').slice(-10) === cleanPhone
-      );
-      if (match) {
-        const profile: CustomerProfile = {
-          id: match.id,
-          customerCode: match.customerCode,
-          name: match.name,
-          phone: match.phone,
-          gstin: match.gstin,
-          status: match.status,
-          password: match.password,
-          registeredAt: match.registeredAt,
-        };
+      const data = await res.json();
+      const profile = sanitizeProfile(data?.customer);
+      if (profile) {
         await saveCustomerSession(profile);
         return profile;
       }
@@ -112,16 +160,21 @@ export async function syncCustomerStatus(phone: string): Promise<CustomerProfile
   } catch {
     // Keep local session if network unavailable
   }
-  return null;
+  return existing;
 }
 
 /**
- * Fetches order history for a specific customer by phone number
+ * Fetches order history scoped to the authenticated customer.
  */
-export async function fetchCustomerOrders(phone: string): Promise<any[]> {
+export async function fetchCustomerOrders(_phone?: string): Promise<any[]> {
   try {
-    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
-    const res = await fetch(`${getApiBaseUrl()}/api/orders?phone=${cleanPhone}`);
+    const headers = await getCustomerAuthHeaders();
+    if (!headers.Authorization) return [];
+    const res = await fetch(`${getApiBaseUrl()}/api/orders`, { headers });
+    if (res.status === 401) {
+      await clearCustomerSession();
+      return [];
+    }
     if (res.ok) {
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -159,7 +212,7 @@ export async function registerCustomer(params: {
 
     return {
       success: true,
-      customer: data.customer,
+      customer: sanitizeProfile(data.customer) || undefined,
       defaultPassword: data.defaultPassword,
       message: data.message,
     };
@@ -190,10 +243,14 @@ export async function loginCustomer(
     });
 
     const data = await res.json();
-    if (data.success && data.customer) {
-      await saveCustomerSession(data.customer);
+    if (res.ok && data.success && data.customer) {
+      const safe = sanitizeProfile(data.customer);
+      if (safe) {
+        await saveCustomerSession(safe, data.token);
+        return { success: true, customer: safe, message: data.message || 'Login successful' };
+      }
     }
-    return data;
+    return { success: false, message: data.message || 'Login failed' };
   } catch (err: any) {
     return {
       success: false,

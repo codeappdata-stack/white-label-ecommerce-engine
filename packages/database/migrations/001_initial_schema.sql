@@ -101,8 +101,8 @@ USING (is_active = true);
 CREATE POLICY "Admin full management on categories"
 ON public.categories FOR ALL
 TO authenticated
-USING (true)
-WITH CHECK (true);
+USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 -- Products RLS
 CREATE POLICY "Public anonymous read on active products"
@@ -113,27 +113,33 @@ USING (is_active = true);
 CREATE POLICY "Admin full management on products"
 ON public.products FOR ALL
 TO authenticated
-USING (true)
-WITH CHECK (true);
+USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 -- Orders RLS
-CREATE POLICY "Public anonymous order creation"
+-- Order submission and order viewing must go through authenticated backend APIs (service role)
+-- or scoped authenticated customer/admin sessions rather than anonymous table-wide policies.
+CREATE POLICY "Authenticated customer create own orders"
 ON public.orders FOR INSERT
-TO anon, authenticated
+TO authenticated
 WITH CHECK (
-    customer_name IS NOT NULL AND
-    customer_phone IS NOT NULL AND
-    customer_address IS NOT NULL AND
+    length(trim(customer_name)) >= 2 AND
+    customer_phone ~ '^[0-9]{10,15}$' AND
+    jsonb_typeof(items) = 'array' AND
+    jsonb_array_length(items) > 0 AND
     grand_total > 0
 );
 
-CREATE POLICY "Customer read their own order by phone or order_number"
+CREATE POLICY "Customer read their own orders"
 ON public.orders FOR SELECT
-TO anon
-USING (true);
+TO authenticated
+USING (
+    customer_phone = (auth.jwt() ->> 'phone') OR
+    (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+);
 
 CREATE POLICY "Admin full management on orders"
 ON public.orders FOR ALL
 TO authenticated
-USING (true)
-WITH CHECK (true);
+USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');

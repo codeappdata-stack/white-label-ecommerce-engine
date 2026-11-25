@@ -1,35 +1,63 @@
 import { NextResponse } from 'next/server';
-import { getCustomers, registerCustomer, updateCustomerStatus, deleteCustomer, bulkDeleteCustomers } from '@/lib/store';
+import {
+  bulkDeleteCustomers,
+  getCustomers,
+  registerCustomer,
+  updateCustomerStatus,
+} from '@/lib/store';
+import { jsonError, requireAdminAuth } from '@/lib/auth';
+import { checkRateLimit, corsHeadersFor, getClientIp } from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'GET, POST, PATCH, DELETE, OPTIONS';
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
 }
 
-export async function GET() {
-  const customers = getCustomers();
-  return NextResponse.json(customers, { headers: corsHeaders });
+export async function GET(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const { searchParams } = new URL(req.url);
+    const limitParam = searchParams.get('limit');
+    const offsetParam = searchParams.get('offset');
+    let customers = getCustomers();
+    if (limitParam) {
+      const limit = Math.min(500, Math.max(1, parseInt(limitParam, 10) || 100));
+      const offset = Math.max(0, parseInt(offsetParam || '0', 10) || 0);
+      customers = customers.slice(offset, offset + limit);
+    }
+    return NextResponse.json(customers, { headers: auth.corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Unable to load customers');
+  }
 }
 
 export async function POST(req: Request) {
+  const corsHeaders = corsHeadersFor(req, METHODS);
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`customers:reg:${ip}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many registration requests. Please try again later.' },
+        { status: 429, headers: { ...corsHeaders, 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
     const body = await req.json();
-    if (!body.name || !body.phone) {
+    if (typeof body?.name !== 'string' || typeof body?.phone !== 'string') {
       return NextResponse.json(
         { error: 'Name and Mobile Number are required.' },
         { status: 400, headers: corsHeaders }
       );
     }
 
-    const { customer, isNew } = registerCustomer({
+    const { customer, defaultPassword, isNew } = registerCustomer({
       name: body.name,
       phone: body.phone,
-      gstin: body.gstin,
+      gstin: typeof body?.gstin === 'string' ? body.gstin : undefined,
     });
 
     return NextResponse.json(
@@ -37,34 +65,40 @@ export async function POST(req: Request) {
         success: true,
         isNew,
         customer,
-        defaultPassword: customer.password,
+        defaultPassword,
         message: 'Registration submitted successfully. Pending admin approval.',
       },
-      { headers: corsHeaders }
+      { status: 201, headers: corsHeaders }
     );
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Registration failed');
   }
 }
 
 export async function PATCH(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
     const { customerId, status } = await req.json();
-    if (!customerId || !status) {
+    if (typeof customerId !== 'string' || typeof status !== 'string') {
       return NextResponse.json(
         { error: 'customerId and status are required' },
-        { status: 400, headers: corsHeaders }
+        { status: 400, headers: auth.corsHeaders }
       );
     }
 
-    const updated = updateCustomerStatus(customerId, status);
-    return NextResponse.json({ success: true, customers: updated }, { headers: corsHeaders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+    const updated = updateCustomerStatus(customerId, status as 'approved' | 'rejected' | 'pending');
+    return NextResponse.json({ success: true, customers: updated }, { headers: auth.corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to update customer status');
   }
 }
 
 export async function DELETE(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -78,24 +112,29 @@ export async function DELETE(req: Request) {
     } else {
       try {
         const body = await req.json();
-        if (Array.isArray(body.ids)) {
-          ids = body.ids.map((s: any) => String(s).trim()).filter(Boolean);
-        } else if (body.id) {
+        if (Array.isArray(body?.ids)) {
+          ids = body.ids.map((s: unknown) => String(s).trim()).filter(Boolean);
+        } else if (body?.id) {
           ids = [String(body.id).trim()];
         }
-      } catch {}
+      } catch {
+        // Ignore empty JSON body
+      }
     }
 
-    if (ids.length === 0) {
+    if (ids.length === 0 || ids.length > 500) {
       return NextResponse.json(
-        { error: 'Customer ID(s) required' },
-        { status: 400, headers: corsHeaders }
+        { error: 'Between 1 and 500 customer ID(s) required' },
+        { status: 400, headers: auth.corsHeaders }
       );
     }
 
     const updated = bulkDeleteCustomers(ids);
-    return NextResponse.json({ success: true, count: ids.length, customers: updated }, { headers: corsHeaders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+    return NextResponse.json(
+      { success: true, count: ids.length, customers: updated },
+      { headers: auth.corsHeaders }
+    );
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to delete customer(s)');
   }
 }

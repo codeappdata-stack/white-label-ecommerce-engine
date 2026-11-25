@@ -149,8 +149,8 @@ export default function CustomersPage() {
 
   const handleSendWhatsAppCredentials = (c: StoreCustomer) => {
     const cleanPhone = c.phone.replace(/[^0-9]/g, '');
-    const msg = `Hello ${c.name},\nYour HG Store wholesale account has been APPROVED! 🎉\n\nLogin Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• Password: ${c.password}\n• GSTIN: ${c.gstin || 'Not provided'}\n\nYou can now log in to the HG Store app to view wholesale rates and place orders.`;
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    const msg = `Hello ${c.name},\nYour HG Store wholesale account has been APPROVED! 🎉\n\nAccount Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• GSTIN: ${c.gstin || 'Not provided'}\n\nPlease log in to the HG Store app using your mobile number and the password provided at registration.`;
+    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
   const filtered = useMemo(() => {
@@ -399,8 +399,8 @@ export default function CustomersPage() {
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-mono font-bold text-slate-900 bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded inline-block text-xs">
-                        {c.password}
+                      <div className="font-mono font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded inline-block text-xs">
+                        Protected (Hashed)
                       </div>
                     </td>
                     <td className="py-3.5 px-4">

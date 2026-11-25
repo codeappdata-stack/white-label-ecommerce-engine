@@ -2,15 +2,25 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
 import * as path from 'path';
 import * as fs from 'fs';
 
-export default ({ config }: ConfigContext): ExpoConfig => {
-  const tenantId = process.env.APP_TENANT || 'havery-gold';
-  const tenantDir = path.resolve(__dirname, '../../tenants', tenantId);
-  const tenantConfigFile = path.join(tenantDir, 'tenant.config.ts');
+const TENANT_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-  let tenant = {
-    id: 'havery-gold',
+export default ({ config }: ConfigContext): ExpoConfig => {
+  const tenantId = (process.env.APP_TENANT || 'havery-gold').trim();
+  if (!TENANT_SLUG_REGEX.test(tenantId)) {
+    throw new Error(`Invalid APP_TENANT identifier: "${tenantId}"`);
+  }
+
+  const tenantsRoot = path.resolve(__dirname, '../../tenants');
+  const tenantDir = path.resolve(tenantsRoot, tenantId);
+  if (!tenantDir.startsWith(tenantsRoot + path.sep)) {
+    throw new Error(`Resolved tenant directory escapes tenants/: ${tenantId}`);
+  }
+  const tenantConfigFile = path.resolve(tenantDir, 'tenant.config.ts');
+
+  const tenant = {
+    id: tenantId,
     brandName: 'HG Store',
-    androidPackageId: 'com.hgstore.app',
+    androidPackageId: 'com.haverygold.app',
     version: '1.0.0',
     buildNumber: 1,
     theme: {
@@ -21,8 +31,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       whatsappNumber: '919876543210',
     },
     supabase: {
-      url: 'https://demo-haverygold.supabase.co',
-      anonKey: 'demo-anon-key',
+      url: process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://demo-haverygold.supabase.co',
+      anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'demo-anon-key',
     },
   };
 
@@ -38,14 +48,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       if (pkgMatch && pkgMatch[1]) tenant.androidPackageId = pkgMatch[1];
       if (primaryMatch && primaryMatch[1]) tenant.theme.primaryColor = primaryMatch[1];
       if (bgMatch && bgMatch[1]) tenant.theme.backgroundColor = bgMatch[1];
-      tenant.id = tenantId;
     } catch {
-      // Fallback to defaults
+      // Keep default branding values on parse error
     }
   }
 
   const iconRelativePath = `../../tenants/${tenantId}/assets/icon.png`;
-  const splashRelativePath = `../../tenants/${tenantId}/assets/splash.png`;
   const googleServicesPath = `../../tenants/${tenantId}/assets/google-services.json`;
 
   return {
@@ -85,6 +93,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       whatsappNumber: tenant.contact.whatsappNumber,
       supabaseUrl: tenant.supabase.url,
       supabaseAnonKey: tenant.supabase.anonKey,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL,
       eas: {
         projectId: process.env.EAS_PROJECT_ID,
       },

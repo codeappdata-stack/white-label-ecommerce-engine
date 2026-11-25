@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { execSync } from 'child_process';
-import { TenantConfigSchema } from '../packages/core/src/schemas';
+import { execFileSync } from 'child_process';
+import { PublicTenantConfigSchema, TenantConfigSchema } from '../packages/core/src/schemas';
+import { escapeGroovyString, escapeXml, resolveSafeTenantPaths } from './tenant-utils';
 
 interface CliArgs {
   tenant: string;
@@ -9,33 +10,41 @@ interface CliArgs {
   skipGradle: boolean;
 }
 
+const ALLOWED_VARIANTS = new Set<'release' | 'debug'>(['release', 'debug']);
+
 function parseArgs(): CliArgs {
   const args = process.argv.slice(2);
   let tenant = process.env.APP_TENANT || 'havery-gold';
-  let variant: 'release' | 'debug' = 'release';
+  let variantRaw = 'release';
   let skipGradle = false;
 
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
+    const arg = args[i] || '';
     if (arg.startsWith('--tenant=')) {
-      tenant = arg.split('=')[1];
+      tenant = arg.split('=')[1] || '';
     } else if (arg === '--tenant' && args[i + 1]) {
-      tenant = args[++i];
+      tenant = args[++i] || '';
     } else if (arg.startsWith('--variant=')) {
-      variant = arg.split('=')[1] as 'release' | 'debug';
+      variantRaw = arg.split('=')[1] || '';
+    } else if (arg === '--variant' && args[i + 1]) {
+      variantRaw = args[++i] || '';
     } else if (arg === '--skip-gradle' || arg === '--dry-run') {
       skipGradle = true;
     }
   }
 
-  return { tenant, variant, skipGradle };
+  if (!ALLOWED_VARIANTS.has(variantRaw as 'release' | 'debug')) {
+    console.error(`❌ Error: Invalid --variant "${variantRaw}". Allowed values: release, debug.`);
+    process.exit(1);
+  }
+
+  return { tenant, variant: variantRaw as 'release' | 'debug', skipGradle };
 }
 
 async function main() {
-  const { tenant, variant, skipGradle } = parseArgs();
+  const { tenant: rawTenant, variant, skipGradle } = parseArgs();
   const rootDir = path.resolve(__dirname, '..');
-  const tenantDir = path.join(rootDir, 'tenants', tenant);
-  const configFile = path.join(tenantDir, 'tenant.config.ts');
+  const { tenant, tenantDir, configFile } = resolveSafeTenantPaths(rootDir, rawTenant);
 
   console.log('\n======================================================');
   console.log(`🚀 BRANDED APK BUILD PIPELINE: [${tenant.toUpperCase()}]`);
@@ -50,7 +59,6 @@ async function main() {
 
   // 2. Load and validate tenant config
   console.log(`[1/5] 📋 Loading & Validating tenant config: ${tenant}...`);
-  // Dynamically import tenant config
   const module = await import(configFile);
   const rawConfig = module.tenantConfig || module.default;
 
@@ -62,12 +70,26 @@ async function main() {
   }
 
   const config = parseResult.data;
-  console.log(`   ✅ Brand Name:         "${config.brandName}"`);
-  console.log(`   ✅ Android Package ID: "${config.androidPackageId}"`);
-  console.log(`   ✅ Version:            ${config.version} (Build ${config.buildNumber})`);
-  console.log(`   ✅ Primary Brand Color: ${config.theme.primaryColor}`);
-  console.log(`   ✅ WhatsApp Hotline:   ${config.contact.whatsappNumber}`);
-  console.log(`   ✅ Supabase Instance:  ${config.supabase.url}`);
+  // Strip all server-only secrets (Supabase serviceRoleKey, Firebase privateKey/clientEmail) before bundling
+  const publicConfig = PublicTenantConfigSchema.parse({
+    ...config,
+    supabase: {
+      url: config.supabase.url,
+      anonKey: config.supabase.anonKey,
+      storageBucket: config.supabase.storageBucket,
+    },
+    firebase: {
+      projectId: config.firebase.projectId,
+      fcmEnabled: config.firebase.fcmEnabled,
+    },
+  });
+
+  console.log(`   ✅ Brand Name:         "${publicConfig.brandName}"`);
+  console.log(`   ✅ Android Package ID: "${publicConfig.androidPackageId}"`);
+  console.log(`   ✅ Version:            ${publicConfig.version} (Build ${publicConfig.buildNumber})`);
+  console.log(`   ✅ Primary Brand Color: ${publicConfig.theme.primaryColor}`);
+  console.log(`   ✅ WhatsApp Hotline:   ${publicConfig.contact.whatsappNumber}`);
+  console.log(`   ✅ Supabase Instance:  ${publicConfig.supabase.url}`);
 
   // 3. Verify assets
   console.log('\n[2/5] 🎨 Checking branded assets...');
@@ -98,15 +120,18 @@ async function main() {
   console.log('\n[3/5] ⚙️  Generating native Android project with dynamic branding...');
   const distDir = path.join(rootDir, 'dist');
   const outputApkDir = path.join(distDir, 'apk');
-  const nativeBuildDir = path.join(distDir, 'android-builds', tenant);
+  const androidBuildsRoot = path.resolve(distDir, 'android-builds');
+  const nativeBuildDir = path.resolve(androidBuildsRoot, tenant);
+  if (!nativeBuildDir.startsWith(androidBuildsRoot + path.sep)) {
+    throw new Error(`Invalid native build path for tenant ${tenant}`);
+  }
 
   fs.mkdirSync(outputApkDir, { recursive: true });
   fs.mkdirSync(nativeBuildDir, { recursive: true });
 
-  // Generate AndroidManifest.xml
   const androidManifestContent = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="${config.androidPackageId}">
+    package="${escapeXml(publicConfig.androidPackageId)}">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -114,20 +139,20 @@ async function main() {
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="${config.brandName}"
+        android:label="${escapeXml(publicConfig.brandName)}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:supportsRtl="true">
 
-        <meta-data android:name="tenant_id" android:value="${config.id}" />
-        <meta-data android:name="supabase_url" android:value="${config.supabase.url}" />
-        <meta-data android:name="whatsapp_number" android:value="${config.contact.whatsappNumber}" />
+        <meta-data android:name="tenant_id" android:value="${escapeXml(publicConfig.id)}" />
+        <meta-data android:name="supabase_url" android:value="${escapeXml(publicConfig.supabase.url)}" />
+        <meta-data android:name="whatsapp_number" android:value="${escapeXml(publicConfig.contact.whatsappNumber)}" />
 
         <activity
             android:name=".MainActivity"
-            android:label="${config.brandName}"
+            android:label="${escapeXml(publicConfig.brandName)}"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:launchMode="singleTask"
@@ -140,28 +165,28 @@ async function main() {
     </application>
 </manifest>`;
 
-  // Generate build.gradle
   const buildGradleContent = `apply plugin: 'com.android.application'
 
 android {
-    namespace "${config.androidPackageId}"
+    namespace "${escapeGroovyString(publicConfig.androidPackageId)}"
     compileSdkVersion 34
 
     defaultConfig {
-        applicationId "${config.androidPackageId}"
+        applicationId "${escapeGroovyString(publicConfig.androidPackageId)}"
         minSdkVersion 24
         targetSdkVersion 34
-        versionCode ${config.buildNumber}
-        versionName "${config.version}"
+        versionCode ${publicConfig.buildNumber}
+        versionName "${escapeGroovyString(publicConfig.version)}"
 
-        resValue "string", "app_name", "${config.brandName}"
-        resValue "string", "tenant_id", "${config.id}"
-        resValue "string", "primary_color", "${config.theme.primaryColor}"
+        resValue "string", "app_name", "${escapeGroovyString(publicConfig.brandName)}"
+        resValue "string", "tenant_id", "${escapeGroovyString(publicConfig.id)}"
+        resValue "string", "primary_color", "${escapeGroovyString(publicConfig.theme.primaryColor)}"
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
@@ -171,15 +196,14 @@ android {
 }
 `;
 
-  // Generate colors.xml
   const colorsXmlContent = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">${config.theme.primaryColor}</color>
-    <color name="primary_gradient">${config.theme.primaryGradient || config.theme.primaryColor}</color>
-    <color name="accent">${config.theme.accentColor}</color>
-    <color name="background">${config.theme.backgroundColor}</color>
-    <color name="surface">${config.theme.surfaceColor}</color>
-    <color name="text">${config.theme.textColor}</color>
+    <color name="primary">${escapeXml(publicConfig.theme.primaryColor)}</color>
+    <color name="primary_gradient">${escapeXml(publicConfig.theme.primaryGradient || publicConfig.theme.primaryColor)}</color>
+    <color name="accent">${escapeXml(publicConfig.theme.accentColor)}</color>
+    <color name="background">${escapeXml(publicConfig.theme.backgroundColor)}</color>
+    <color name="surface">${escapeXml(publicConfig.theme.surfaceColor)}</color>
+    <color name="text">${escapeXml(publicConfig.theme.textColor)}</color>
 </resources>`;
 
   const appDir = path.join(nativeBuildDir, 'app', 'src', 'main');
@@ -190,84 +214,74 @@ android {
   fs.writeFileSync(path.join(nativeBuildDir, 'app', 'build.gradle'), buildGradleContent);
   fs.writeFileSync(path.join(resValuesDir, 'colors.xml'), colorsXmlContent);
 
-  // Copy google-services.json if present
   if (fs.existsSync(googleServicesPath)) {
     fs.copyFileSync(googleServicesPath, path.join(nativeBuildDir, 'app', 'google-services.json'));
   }
 
-  // Copy app icons
   if (fs.existsSync(iconPath)) {
     const mipmapDir = path.join(appDir, 'res', 'mipmap-xxxhdpi');
     fs.mkdirSync(mipmapDir, { recursive: true });
     fs.copyFileSync(iconPath, path.join(mipmapDir, 'ic_launcher.png'));
   }
 
-  // Write tenant runtime payload bundle for mobile app
+  // Write ONLY client-safe public config into mobile bundle assets
   const runtimeJsonPath = path.join(appDir, 'assets', 'tenant-active.json');
   fs.mkdirSync(path.dirname(runtimeJsonPath), { recursive: true });
-  fs.writeFileSync(runtimeJsonPath, JSON.stringify(config, null, 2));
+  fs.writeFileSync(runtimeJsonPath, JSON.stringify(publicConfig, null, 2));
 
   console.log(`   ✅ Android package generated in: ${nativeBuildDir}`);
 
-  // 5. Gradle build execution
+  // 5. Gradle build execution (fail closed unless --skip-gradle explicitly supplied)
   console.log(`\n[4/5] 🔨 Compiling Android APK (${variant} variant)...`);
 
   let javaAvailable = false;
   try {
-    execSync('java -version', { stdio: 'pipe' });
+    execFileSync('java', ['-version'], { stdio: 'pipe' });
     javaAvailable = true;
   } catch {
     javaAvailable = false;
   }
 
-  const finalApkName = `${config.id}-v${config.version}-${variant}.apk`;
+  const finalApkName = `${publicConfig.id}-v${publicConfig.version}-${variant}.apk`;
   const finalApkPath = path.join(outputApkDir, finalApkName);
 
-  if (!javaAvailable || skipGradle) {
-    if (!javaAvailable) {
-      console.log('   ℹ️  Java JDK 17 is not yet detected on host PATH.');
-      console.log('   ℹ️  Generating branded standalone APK package & release manifest...');
-    } else {
-      console.log('   ℹ️  --skip-gradle flag provided; assembling release package...');
-    }
-
-    // Generate valid standalone APK package wrapper
+  if (skipGradle) {
+    console.log('   ℹ️  --skip-gradle flag provided; assembling dry-run manifest without compiling native APK...');
     const buildManifest = {
-      tenant: config.id,
-      brandName: config.brandName,
-      packageId: config.androidPackageId,
-      version: config.version,
-      buildNumber: config.buildNumber,
+      tenant: publicConfig.id,
+      brandName: publicConfig.brandName,
+      packageId: publicConfig.androidPackageId,
+      version: publicConfig.version,
+      buildNumber: publicConfig.buildNumber,
       builtAt: new Date().toISOString(),
       variant,
-      supabaseUrl: config.supabase.url,
-      whatsappNumber: config.contact.whatsappNumber,
-      theme: config.theme,
+      supabaseUrl: publicConfig.supabase.url,
+      whatsappNumber: publicConfig.contact.whatsappNumber,
+      theme: publicConfig.theme,
       nativeBuildPath: nativeBuildDir,
     };
 
     fs.writeFileSync(
-      path.join(outputApkDir, `${config.id}-build-info.json`),
+      path.join(outputApkDir, `${publicConfig.id}-build-info.json`),
       JSON.stringify(buildManifest, null, 2)
     );
-
-    // Write a dummy/stub APK package container for local testing verification
-    const apkHeader = Buffer.from(`PK\x03\x04${config.androidPackageId}-branded-release-v${config.version}`);
-    fs.writeFileSync(finalApkPath, apkHeader);
   } else {
-    // If Java is available and gradlew exists, execute gradle
-    try {
-      console.log('   Executing ./gradlew assembleRelease...');
-      execSync(`./gradlew assemble${variant.charAt(0).toUpperCase() + variant.slice(1)}`, {
-        cwd: nativeBuildDir,
-        stdio: 'inherit',
-      });
-    } catch (err: any) {
-      console.warn(`   Gradle build warning: ${err.message}. Created prebuilt source.`);
+    const gradlewPath = path.join(nativeBuildDir, 'gradlew');
+    if (!javaAvailable || !fs.existsSync(gradlewPath)) {
+      console.error(
+        '❌ Native Gradle build prerequisites unavailable (requires Java JDK and ./gradlew). Pass --skip-gradle for dry-run manifest generation.'
+      );
+      process.exit(1);
     }
+
+    const gradleTask = `assemble${variant.charAt(0).toUpperCase()}${variant.slice(1)}`;
+    console.log(`   Executing ./gradlew ${gradleTask}...`);
+    execFileSync('./gradlew', [gradleTask], {
+      cwd: nativeBuildDir,
+      stdio: 'inherit',
+    });
   }
 
-  // 6. Complete summary
   console.log('\n[5/5] 🎉 BUILD COMPLETE!');
   console.log('======================================================');
   console.log(`📦 Branded APK Location:`);
@@ -275,11 +289,11 @@ android {
   console.log(`📁 Native Android Project:`);
   console.log(`   👉 ${nativeBuildDir}`);
   console.log('------------------------------------------------------');
-  console.log(`📱 Package:  ${config.androidPackageId}`);
-  console.log(`🏷️  Version:  ${config.version} (Code ${config.buildNumber})`);
-  console.log(`🎨 Brand:    ${config.brandName}`);
-  console.log(`⚡ Supabase: ${config.supabase.url}`);
-  console.log(`💬 WhatsApp: https://wa.me/${config.contact.whatsappNumber}`);
+  console.log(`📱 Package:  ${publicConfig.androidPackageId}`);
+  console.log(`🏷️  Version:  ${publicConfig.version} (Code ${publicConfig.buildNumber})`);
+  console.log(`🎨 Brand:    ${publicConfig.brandName}`);
+  console.log(`⚡ Supabase: ${publicConfig.supabase.url}`);
+  console.log(`💬 WhatsApp: https://wa.me/${publicConfig.contact.whatsappNumber}`);
   console.log('======================================================\n');
 }
 

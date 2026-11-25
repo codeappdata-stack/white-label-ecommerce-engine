@@ -22,15 +22,25 @@ export function getSupabase(): SupabaseClient {
 }
 
 /**
- * Resolves the Admin Panel API base URL dynamically based on Expo's host or window location
+ * Resolves the Admin Panel API base URL dynamically.
+ * Enforces configured HTTPS URL in production builds; permits local LAN HTTP in __DEV__.
  */
 export function getApiBaseUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL || (extra.apiUrl as string | undefined);
+  if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+  const isDev = typeof __DEV__ !== 'undefined' && __DEV__;
   if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-    return `${window.location.protocol}//${window.location.hostname}:3000`;
+    const proto = !isDev && window.location.protocol !== 'https:' ? 'https:' : window.location.protocol;
+    return `${proto}//${window.location.hostname}:3000`;
   }
   const hostUri = Constants.expoConfig?.hostUri || '';
-  const hostIp = hostUri ? hostUri.split(':')[0] : '192.168.1.100';
-  return `http://${hostIp}:3000`;
+  const hostIp = hostUri ? hostUri.split(':')[0] : '';
+  if (isDev && hostIp) {
+    return `http://${hostIp}:3000`;
+  }
+  return 'https://localhost:3000';
 }
 
 // Initial products including H2MB12MM
@@ -189,14 +199,22 @@ export async function fetchSettings(): Promise<{ whatsappNumber?: string; brandN
 /**
  * Records an order to both the live Admin Panel API and Supabase
  */
-export async function submitOrder(order: Partial<Order>): Promise<{ success: boolean; id?: string; error?: string }> {
+export async function submitOrder(
+  order: Partial<Order> & { authToken?: string }
+): Promise<{ success: boolean; id?: string; error?: string }> {
   const orderNumber = order.orderNumber || `HG-${Date.now().toString().slice(-6)}`;
+  const { getCustomerAuthHeaders } = await import('./customerAuth');
+  const authHeaders = order.authToken
+    ? { Authorization: `Bearer ${order.authToken}` }
+    : await getCustomerAuthHeaders();
 
-  // 1. Post to Live Admin Panel API (Shows immediately in Admin Orders tab!)
   try {
-    await fetch(`${getApiBaseUrl()}/api/orders`, {
+    const res = await fetch(`${getApiBaseUrl()}/api/orders`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+      },
       body: JSON.stringify({
         orderNumber,
         billingMode: (order as any).billingMode || (Number(order.gstTotal) > 0 ? 'with_bill' : 'without_bill'),
@@ -204,38 +222,17 @@ export async function submitOrder(order: Partial<Order>): Promise<{ success: boo
         customerPhone: order.customerPhone,
         customerAddress: order.customerAddress,
         customerGstin: (order as any).customerGstin,
-        subtotal: order.subtotal,
-        gstTotal: order.gstTotal,
-        grandTotal: order.grandTotal,
         items: order.items,
         notes: order.notes,
       }),
     });
-  } catch (apiErr) {
-    console.warn('Could not post order to Admin API:', apiErr);
-  }
-
-  // 2. Also try recording in Supabase if live credentials provided
-  try {
-    if (SUPABASE_URL && !SUPABASE_URL.includes('demo-haverygold') && SUPABASE_ANON_KEY !== 'demo-anon-key') {
-      const supabase = getSupabase();
-      await supabase.from('orders').insert({
-        order_number: orderNumber,
-        tenant_id: order.tenantId || 'havery-gold',
-        customer_name: order.customerName,
-        customer_phone: order.customerPhone,
-        customer_address: order.customerAddress,
-        items: order.items,
-        subtotal: order.subtotal,
-        gst_total: order.gstTotal,
-        grand_total: order.grandTotal,
-        status: 'pending',
-        notes: order.notes || '',
-        whatsapp_sent: true,
-      });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { success: false, error: errData.error || `Order rejected (HTTP ${res.status})` };
     }
-  } catch {
-    // Ignore
+  } catch (apiErr: any) {
+    console.warn('Could not post order to Admin API:', apiErr);
+    return { success: false, error: apiErr?.message || 'Network error posting order' };
   }
 
   return { success: true, id: orderNumber };

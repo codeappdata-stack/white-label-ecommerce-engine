@@ -20,9 +20,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Build packages first
-RUN npm run --workspace=@hg/core build || true
-RUN npm run --workspace=@hg/database build || true
+# Build packages and admin app (fail closed on build error)
+RUN npm run --workspace=@hg/core build
+RUN npm run --workspace=@hg/database build
 RUN npm run build --workspace=apps/admin
 
 # 3. Production runner
@@ -36,11 +36,14 @@ ENV HOSTNAME="0.0.0.0"
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/apps/admin/public ./apps/admin/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/admin/public ./apps/admin/public
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin/.next ./apps/admin/.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/admin/package.json ./apps/admin/package.json
 COPY --from=builder /app/package.json ./package.json
+
+RUN mkdir -p /app/apps/admin/data /app/apps/admin/public/uploads && \
+    chown -R nextjs:nodejs /app/apps/admin/data /app/apps/admin/public/uploads
 
 USER nextjs
 

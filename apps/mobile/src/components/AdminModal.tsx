@@ -57,6 +57,7 @@ import {
   MobileAdminBanner,
   getActiveApiUrl,
   setCustomApiUrl,
+  clearAdminSession,
   resetAdminPassword,
 } from '../services/admin';
 import { Product } from '@hg/core';
@@ -355,6 +356,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   const handleLogout = () => {
+    clearAdminSession();
     setIsAuthenticated(false);
     setPasscode('');
     setAuthError('');
@@ -362,11 +364,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
   const handleResetPasswordMobile = async () => {
     if (!forgotRecoveryKey.trim()) {
-      Alert.alert('Recovery Key Required', 'Please enter the Master Recovery Key (default: HG-RESET-2026).');
+      Alert.alert('Recovery Key Required', 'Please enter your configured Master Recovery Key.');
       return;
     }
-    if (!forgotNewPassword || forgotNewPassword.trim().length < 4) {
-      Alert.alert('Password Too Short', 'New password must be at least 4 characters.');
+    if (!forgotNewPassword || forgotNewPassword.trim().length < 8) {
+      Alert.alert('Password Too Short', 'New password must be at least 8 characters.');
       return;
     }
 
@@ -507,9 +509,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   // Save Server URL
   const handleSaveServerUrl = () => {
     if (!serverUrl.trim()) return;
-    setCustomApiUrl(serverUrl.trim());
-    Alert.alert('Server Configured', `API URL set to: ${serverUrl.trim()}`);
-    loadDashboardData();
+    try {
+      setCustomApiUrl(serverUrl.trim());
+      Alert.alert('Server Configured', `API URL set to: ${getActiveApiUrl()}`);
+      loadDashboardData();
+    } catch (err: any) {
+      Alert.alert('Invalid Server URL', err?.message || 'Enter a valid server URL.');
+    }
   };
 
   // Delete Product
@@ -1306,7 +1312,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
   const handleSendCustomerWhatsApp = (c: MobileAdminCustomer) => {
     const cleanPhone = c.phone.replace(/[^0-9]/g, '');
-    const message = `Hello ${c.name},\nYour ${brandName} wholesale account has been APPROVED! 🎉\n\nLogin Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• Password: ${c.password}\n• GSTIN: ${c.gstin || 'N/A'}\n\nYou can now log in to the ${brandName} app to view wholesale rates and place orders.`;
+    const message = `Hello ${c.name},\nYour ${brandName} wholesale account has been APPROVED! 🎉\n\nAccount Details:\n• Customer Code: ${c.customerCode || 'N/A'}\n• Mobile: ${c.phone}\n• GSTIN: ${c.gstin || 'N/A'}\n\nYou can now log in to the ${brandName} app using your registered mobile number and password.`;
     Linking.openURL(`whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`).catch(() => {
       Linking.openURL(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`);
     });
@@ -3657,21 +3663,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             </Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                               <Text style={{ fontSize: 11, color: '#64748b', marginRight: 4 }}>
-                                Password:
+                                Credentials:
                               </Text>
                               <Text
                                 style={{
-                                  fontSize: 12,
-                                  fontWeight: '900',
-                                  color: '#b45309',
-                                  backgroundColor: '#fef3c7',
+                                  fontSize: 11,
+                                  fontWeight: '700',
+                                  color: '#065f46',
+                                  backgroundColor: '#d1fae5',
                                   paddingHorizontal: 6,
                                   paddingVertical: 1,
                                   borderRadius: 4,
                                   fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
                                 }}
                               >
-                                {item.password}
+                                Protected (Hashed)
                               </Text>
                             </View>
                           </View>
@@ -3689,7 +3695,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                 style={styles.whatsappBtn}
                                 onPress={() => handleSendCustomerWhatsApp(item)}
                               >
-                                <Text style={styles.whatsappBtnText}>💬 Send WhatsApp Password</Text>
+                                <Text style={styles.whatsappBtnText}>💬 Send WhatsApp Approval</Text>
                               </TouchableOpacity>
                             </View>
                           )}

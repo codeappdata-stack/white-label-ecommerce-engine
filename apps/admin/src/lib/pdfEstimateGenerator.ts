@@ -1,5 +1,19 @@
 import { jsPDF } from 'jspdf';
-import { PRINT_CONFIG, PrintDensity, DocumentType } from './printConfig';
+import { PRINT_CONFIG, PrintDensity, DocumentType, PrintMargins, DEFAULT_A6_MARGINS } from './printConfig';
+
+function clampMarginMm(val: unknown, fallback: number): number {
+  const num = Number(val);
+  return Number.isFinite(num) && num >= 0 && num <= 20 ? Number(num.toFixed(1)) : fallback;
+}
+
+function resolveA6Margins(margins?: Partial<PrintMargins>): PrintMargins {
+  return {
+    top: clampMarginMm(margins?.top, DEFAULT_A6_MARGINS.top),
+    bottom: clampMarginMm(margins?.bottom, DEFAULT_A6_MARGINS.bottom),
+    left: clampMarginMm(margins?.left, DEFAULT_A6_MARGINS.left),
+    right: clampMarginMm(margins?.right, DEFAULT_A6_MARGINS.right),
+  };
+}
 
 export interface EstimateItem {
   name: string;
@@ -25,6 +39,7 @@ export interface GenerateEstimatePdfOptions {
   density?: PrintDensity;
   fineOffsetXmm?: number;
   fineOffsetYmm?: number;
+  margins?: Partial<PrintMargins>;
   allowWrapping?: boolean;
   showBoxBorder?: boolean;
 }
@@ -71,6 +86,18 @@ export function formatAmount(amt: number): string {
 }
 
 /**
+ * Truncates text with ellipsis so it never overflows horizontal printable bounds.
+ */
+function fitTextToWidth(doc: jsPDF, text: string, maxWidth: number): string {
+  if (!text || doc.getTextWidth(text) <= maxWidth) return text;
+  let trimmed = text;
+  while (doc.getTextWidth(trimmed + '...') > maxWidth && trimmed.length > 3) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return trimmed + '...';
+}
+
+/**
  * Client-Side PDF Generator for Centered A6 on A4
  */
 export function generateEstimatePdf(options: GenerateEstimatePdfOptions): GeneratedPdfResult {
@@ -80,26 +107,38 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
 
   const fineX = Number(options.fineOffsetXmm) || 0;
   const fineY = Number(options.fineOffsetYmm) || 0;
+  const margins = resolveA6Margins(options.margins);
 
   // Origin of A6 box on A4 page (mm)
   const ox = PRINT_CONFIG.BASE_OFFSET_X_MM + fineX;
   const oy = PRINT_CONFIG.BASE_OFFSET_Y_MM + fineY;
 
-  // Printable bounds inside A6 box (mm)
-  const left = ox + PRINT_CONFIG.INNER_MARGIN_MM;
-  const right = ox + PRINT_CONFIG.A6_WIDTH_MM - PRINT_CONFIG.INNER_MARGIN_MM;
-  const top = oy + PRINT_CONFIG.INNER_MARGIN_MM;
-  const bottom = oy + PRINT_CONFIG.A6_HEIGHT_MM - PRINT_CONFIG.INNER_MARGIN_MM;
-  const usableWidth = right - left; // 97 mm
-  const usableHeight = bottom - top; // 140 mm
+  // Box bounds inside configured margins (mm)
+  const boxLeft = ox + margins.left;
+  const boxTop = oy + margins.top;
+  const boxWidth = Math.max(40, PRINT_CONFIG.A6_WIDTH_MM - margins.left - margins.right);
+  const boxHeight = Math.max(40, PRINT_CONFIG.A6_HEIGHT_MM - margins.top - margins.bottom);
+
+  // Add subtle inner padding when cut border is drawn so text never touches the box lines
+  const innerPadX = options.showBoxBorder ? 1.2 : 0;
+  const innerPadY = options.showBoxBorder ? 1.0 : 0;
+  const left = boxLeft + innerPadX;
+  const right = boxLeft + boxWidth - innerPadX;
+  const top = boxTop + innerPadY;
+  const bottom = boxTop + boxHeight - innerPadY;
+  const usableWidth = Math.max(35, right - left);
+  const usableHeight = Math.max(35, bottom - top);
 
   const formattedDate = formatOrderDate(options.orderDate);
 
-  // Column X positions
-  const colSnX = left; // width 7 mm
-  const colDescX = left + PRINT_CONFIG.COLUMN_WIDTHS_MM.sn; // 7mm offset, width 52mm
-  const colQtyX = colDescX + PRINT_CONFIG.COLUMN_WIDTHS_MM.desc; // 59mm offset, width 17mm
-  const colAmtX = colQtyX + PRINT_CONFIG.COLUMN_WIDTHS_MM.qty; // 76mm offset, width 21mm (ends at right)
+  // Dynamic column X positions adapting to left/right margins
+  const snWidth = PRINT_CONFIG.COLUMN_WIDTHS_MM.sn;
+  const qtyWidth = PRINT_CONFIG.COLUMN_WIDTHS_MM.qty;
+  const amtWidth = PRINT_CONFIG.COLUMN_WIDTHS_MM.amount;
+  const descWidth = Math.max(15, usableWidth - snWidth - qtyWidth - amtWidth);
+  const colSnX = left;
+  const colDescX = colSnX + snWidth;
+  const colQtyX = colDescX + descWidth;
 
   // Calculate totals
   const totalQty = options.items.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
@@ -169,10 +208,10 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
     const pageNum = pageIdx + 1;
     const isLastPage = pageNum === totalPages;
 
-    // Optional subtle box outline (if showBoxBorder is on)
+    // Optional box outline drawn strictly inside the configured page margins
     if (options.showBoxBorder) {
       doc.setLineWidth(0.2);
-      doc.rect(ox, oy, PRINT_CONFIG.A6_WIDTH_MM, PRINT_CONFIG.A6_HEIGHT_MM);
+      doc.rect(boxLeft, boxTop, boxWidth, boxHeight);
     }
 
     // ----------------------------------------------------
@@ -180,11 +219,11 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
     // ----------------------------------------------------
     let currentY = top;
 
-    // Line 1: Title centered, Copy indicator at right corner
+    // Line 1: Title centered within printable width, Copy indicator at right corner
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     const titleText = options.documentType;
-    doc.text(titleText, ox + PRINT_CONFIG.A6_WIDTH_MM / 2, currentY + 3.2, { align: 'center' });
+    doc.text(titleText, (left + right) / 2, currentY + 3.2, { align: 'center' });
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
@@ -193,32 +232,39 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
     currentY += 4.5;
 
     // Line 2: Order ID (left) | Date (right)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.0);
+    const dateText = `Date : ${formattedDate}`;
+    const dateWidth = doc.getTextWidth(dateText) + 3.0;
+    doc.text(dateText, right, currentY + 3.0, { align: 'right' });
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.0);
     const orderLabel = isTaxInvoice ? 'Invoice No. :' : 'Estimate No. :';
-    doc.text(`${orderLabel} ${options.orderId}`, left, currentY + 3.0);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.0);
-    doc.text(`Date : ${formattedDate}`, right, currentY + 3.0, { align: 'right' });
+    const orderLine = fitTextToWidth(doc, `${orderLabel} ${options.orderId}`, Math.max(25, usableWidth - dateWidth));
+    doc.text(orderLine, left, currentY + 3.0);
 
     currentY += 4.2;
 
-    // Line 3: Customer Name (bold)
+    // Line 3: Customer Name (bold, bounded within left..right)
+    let gstinWidth = 0;
+    if (isTaxInvoice && options.customerGstin) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      const gstinText = `GSTIN: ${options.customerGstin}`;
+      gstinWidth = doc.getTextWidth(gstinText) + 3.0;
+      doc.text(gstinText, right, currentY + 2.8, { align: 'right' });
+    }
+
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.0);
     doc.text('To,', left, currentY + 2.8);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
-    doc.text(options.customerName.toUpperCase(), left + 5.0, currentY + 2.8);
-
-    // If Tax Invoice, show Buyer GSTIN on right if present
-    if (isTaxInvoice && options.customerGstin) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.5);
-      doc.text(`GSTIN: ${options.customerGstin}`, right, currentY + 2.8, { align: 'right' });
-    }
+    const maxNameWidth = Math.max(20, usableWidth - 5.0 - gstinWidth);
+    const displayCustomerName = fitTextToWidth(doc, options.customerName.toUpperCase(), maxNameWidth);
+    doc.text(displayCustomerName, left + 5.0, currentY + 2.8);
 
     currentY += 3.8;
 
@@ -250,9 +296,9 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.8);
 
-    doc.text('S.N.', colSnX + PRINT_CONFIG.COLUMN_WIDTHS_MM.sn / 2, tableHeaderY + 2.6, { align: 'center' });
+    doc.text('S.N.', colSnX + snWidth / 2, tableHeaderY + 2.6, { align: 'center' });
     doc.text('Description', colDescX, tableHeaderY + 2.6);
-    doc.text('Qty', colQtyX + PRINT_CONFIG.COLUMN_WIDTHS_MM.qty, tableHeaderY + 2.6, { align: 'right' });
+    doc.text('Qty', colQtyX + qtyWidth, tableHeaderY + 2.6, { align: 'right' });
     doc.text('Amount', right, tableHeaderY + 2.6, { align: 'right' });
 
     currentY += tableHeaderHeight;
@@ -273,22 +319,16 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
       // S.N.
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(density.fontSizePt);
-      doc.text(String(globalIndex), colSnX + PRINT_CONFIG.COLUMN_WIDTHS_MM.sn / 2, baselineY, { align: 'center' });
+      doc.text(String(globalIndex), colSnX + snWidth / 2, baselineY, { align: 'center' });
 
       // Description (single-line, truncated with ... if too long: brand + series + description)
-      let descText = item.name;
-      const maxDescWidth = PRINT_CONFIG.COLUMN_WIDTHS_MM.desc - 1.5;
-      if (doc.getTextWidth(descText) > maxDescWidth) {
-        while (doc.getTextWidth(descText + '...') > maxDescWidth && descText.length > 3) {
-          descText = descText.slice(0, -1);
-        }
-        descText += '...';
-      }
+      const maxDescWidth = descWidth - 1.5;
+      const descText = fitTextToWidth(doc, item.name, maxDescWidth);
       doc.text(descText, colDescX, baselineY);
 
       // Qty with unit (e.g. "28 Nos")
       const qtyText = `${item.quantity} ${item.unit || 'Nos'}`;
-      doc.text(qtyText, colQtyX + PRINT_CONFIG.COLUMN_WIDTHS_MM.qty, baselineY, { align: 'right' });
+      doc.text(qtyText, colQtyX + qtyWidth, baselineY, { align: 'right' });
 
       // Amount with 2 decimals
       const amtText = formatAmount(item.amount);
@@ -350,7 +390,7 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.text('Grand Total', colDescX + 10, footerY);
-      doc.text(String(totalQty), colQtyX + PRINT_CONFIG.COLUMN_WIDTHS_MM.qty, footerY, { align: 'right' });
+      doc.text(String(totalQty), colQtyX + qtyWidth, footerY, { align: 'right' });
       doc.text(formatAmount(grandTotal), right, footerY, { align: 'right' });
 
       footerY += 1.2;
@@ -366,26 +406,7 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
     doc.save(filename);
   };
 
-  const print = () => {
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = 'none';
-    iframe.src = dataUri;
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-        }, 3000);
-      }, 300);
-    };
-  };
+  const print = createPdfPrintHandler(blob, dataUri);
 
   return {
     doc,
@@ -406,9 +427,14 @@ export function generateEstimatePdf(options: GenerateEstimatePdfOptions): Genera
  * Draws ONLY the A6 box border (105 x 148 mm) at the configured offsets.
  * Everything outside the box remains completely blank.
  */
-export function generateAlignmentTestPdf(fineOffsetXmm = 0, fineOffsetYmm = 0): GeneratedPdfResult {
+export function generateAlignmentTestPdf(
+  fineOffsetXmm = 0,
+  fineOffsetYmm = 0,
+  customMargins?: Partial<PrintMargins>
+): GeneratedPdfResult {
   const ox = PRINT_CONFIG.BASE_OFFSET_X_MM + fineOffsetXmm;
   const oy = PRINT_CONFIG.BASE_OFFSET_Y_MM + fineOffsetYmm;
+  const margins = resolveA6Margins(customMargins);
 
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -422,6 +448,14 @@ export function generateAlignmentTestPdf(fineOffsetXmm = 0, fineOffsetYmm = 0): 
   // Exact A6 outer border line (0.3 mm)
   doc.setLineWidth(0.3);
   doc.rect(ox, oy, PRINT_CONFIG.A6_WIDTH_MM, PRINT_CONFIG.A6_HEIGHT_MM);
+
+  // Dashed inner safe printable margin box using configured T/B/L/R margins
+  const safeW = Math.max(20, PRINT_CONFIG.A6_WIDTH_MM - margins.left - margins.right);
+  const safeH = Math.max(20, PRINT_CONFIG.A6_HEIGHT_MM - margins.top - margins.bottom);
+  doc.setLineWidth(0.12);
+  doc.setLineDashPattern([1.5, 1.5], 0);
+  doc.rect(ox + margins.left, oy + margins.top, safeW, safeH);
+  doc.setLineDashPattern([], 0);
 
   // Center crosshairs
   const centerX = ox + PRINT_CONFIG.A6_WIDTH_MM / 2;
@@ -445,8 +479,14 @@ export function generateAlignmentTestPdf(fineOffsetXmm = 0, fineOffsetYmm = 0): 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.text(`A6 Box Size: 105 x 148 mm (Centered on A4)`, centerX, oy + 24, { align: 'center' });
-  doc.text(`Offset X: 52.5 + (${fineOffsetXmm}) = ${ox.toFixed(1)} mm`, centerX, oy + 29, { align: 'center' });
-  doc.text(`Offset Y: 74.5 + (${fineOffsetYmm}) = ${oy.toFixed(1)} mm`, centerX, oy + 34, { align: 'center' });
+  doc.text(
+    `Margins: T:${margins.top} B:${margins.bottom} L:${margins.left} R:${margins.right} mm (${safeW.toFixed(1)} x ${safeH.toFixed(1)} mm)`,
+    centerX,
+    oy + 29,
+    { align: 'center' }
+  );
+  doc.text(`Offset X: 52.5 + (${fineOffsetXmm}) = ${ox.toFixed(1)} mm`, centerX, oy + 34, { align: 'center' });
+  doc.text(`Offset Y: 74.5 + (${fineOffsetYmm}) = ${oy.toFixed(1)} mm`, centerX, oy + 39, { align: 'center' });
 
   doc.setFontSize(7.2);
   const instructions = [
@@ -471,26 +511,7 @@ export function generateAlignmentTestPdf(fineOffsetXmm = 0, fineOffsetYmm = 0): 
     doc.save(filename);
   };
 
-  const print = () => {
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = 'none';
-    iframe.src = dataUri;
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-        }, 3000);
-      }, 300);
-    };
-  };
+  const print = createPdfPrintHandler(blob, dataUri);
 
   return {
     doc,
@@ -503,5 +524,34 @@ export function generateAlignmentTestPdf(fineOffsetXmm = 0, fineOffsetYmm = 0): 
     grandTotal: 0,
     download,
     print,
+  };
+}
+
+function createPdfPrintHandler(blob: Blob, fallbackDataUri: string): () => void {
+  return () => {
+    const blobUrl = typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(blob) : null;
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = 'none';
+    iframe.src = blobUrl || fallbackDataUri;
+    document.body.appendChild(iframe);
+    iframe.onload = () => {
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          if (blobUrl) window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        }
+        setTimeout(() => {
+          iframe.remove();
+          if (blobUrl) URL.revokeObjectURL(blobUrl);
+        }, 3000);
+      }, 300);
+    };
   };
 }

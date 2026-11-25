@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
-import { getStore, saveStore, bulkSaveProducts, StoreBrand } from '@/lib/store';
-import { SeedProduct, SeedCategory } from '@hg/database';
-import { resolveBrandAlias, resolveSeriesAlias } from '@hg/core';
+import { getStore, saveStore, bulkSaveProducts } from '@/lib/store';
+import { SeedProduct } from '@hg/database';
+import { resolveBrandAlias, resolveSeriesAlias, sanitizeSpreadsheetCell } from '@hg/core';
+import { jsonError, requireAdminAuth } from '@/lib/auth';
+import { corsHeadersFor } from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'GET, POST, OPTIONS';
+const MAX_BULK_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_BULK_ROWS = 5000;
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
 }
 
 const TEMPLATE_SAMPLE_DATA = [
@@ -239,16 +239,29 @@ function parseProductRow(row: any): SeedProduct | null {
   };
 }
 
+function sanitizeRowForExport<T extends Record<string, unknown>>(rows: T[]): Record<string, unknown>[] {
+  return rows.map((row) => {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) {
+      clean[k] = typeof v === 'string' ? sanitizeSpreadsheetCell(v) : v;
+    }
+    return clean;
+  });
+}
+
 /**
  * GET: Download Updated Excel / CSV Product Template OR Export Current Catalog
  */
 export async function GET(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const format = (searchParams.get('format') || 'xlsx').toLowerCase();
     const action = (searchParams.get('action') || searchParams.get('type') || 'template').toLowerCase();
 
-    let exportRows: any[] = [];
+    let exportRows: Record<string, unknown>[] = [];
     let sheetName = 'Products Template';
     let filePrefix = 'hg_store_products_template';
 
@@ -277,15 +290,15 @@ export async function GET(req: Request) {
           'Description': p.description || '',
         }));
       } else {
-        // Fallback to sample rows if catalog is empty
         exportRows = TEMPLATE_SAMPLE_DATA;
       }
     } else {
       exportRows = TEMPLATE_SAMPLE_DATA;
     }
 
+    const safeExportRows = sanitizeRowForExport(exportRows);
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(exportRows);
+    const ws = XLSX.utils.json_to_sheet(safeExportRows);
 
     // Set auto column widths for neat Excel appearance
     const colWidths = [
@@ -313,9 +326,10 @@ export async function GET(req: Request) {
       const csvOutput = XLSX.utils.sheet_to_csv(ws);
       return new NextResponse(csvOutput, {
         headers: {
-          ...corsHeaders,
+          ...auth.corsHeaders,
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="${filePrefix}.csv"`,
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     }
@@ -324,13 +338,14 @@ export async function GET(req: Request) {
     const xlsxBuffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     return new NextResponse(xlsxBuffer, {
       headers: {
-        ...corsHeaders,
+        ...auth.corsHeaders,
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${filePrefix}.xlsx"`,
+        'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to export catalog');
   }
 }
 
@@ -339,7 +354,19 @@ export async function GET(req: Request) {
  * Mode: 'skip' (default - ignores existing duplicates) | 'update' (overwrites prices/details)
  */
 export async function POST(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
+    const contentLengthHeader = req.headers.get('content-length');
+    const contentLength = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
+    if (Number.isFinite(contentLength) && contentLength > MAX_BULK_BYTES) {
+      return NextResponse.json(
+        { error: 'Uploaded payload exceeds the 10MB limit' },
+        { status: 413, headers: auth.corsHeaders }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const contentType = req.headers.get('content-type') || '';
     let parsedProducts: SeedProduct[] = [];
@@ -354,27 +381,45 @@ export async function POST(req: Request) {
 
       const file = formData.get('file') as File | null;
       if (!file) {
-        return NextResponse.json({ error: 'No file uploaded' }, { status: 400, headers: corsHeaders });
+        return NextResponse.json({ error: 'No file uploaded' }, { status: 400, headers: auth.corsHeaders });
+      }
+      if (file.size > MAX_BULK_BYTES) {
+        return NextResponse.json(
+          { error: 'Spreadsheet exceeds 10MB file size limit' },
+          { status: 413, headers: auth.corsHeaders }
+        );
       }
 
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      // SheetJS can read .xlsx, .xls, and .csv seamlessly
-      const wb = XLSX.read(buffer, { type: 'buffer' });
+      // Parse bounded row range without formula/HTML/format execution
+      const wb = XLSX.read(buffer, {
+        type: 'buffer',
+        sheetRows: MAX_BULK_ROWS + 5,
+        cellFormula: false,
+        cellHTML: false,
+        cellNF: false,
+      });
       const firstSheetName = wb.SheetNames[0];
       if (!firstSheetName) {
-        return NextResponse.json({ error: 'Excel file contains no sheets' }, { status: 400, headers: corsHeaders });
+        return NextResponse.json({ error: 'Excel file contains no sheets' }, { status: 400, headers: auth.corsHeaders });
       }
 
       const sheet = wb.Sheets[firstSheetName];
       if (!sheet) {
-        return NextResponse.json({ error: 'Excel sheet is empty or invalid' }, { status: 400, headers: corsHeaders });
+        return NextResponse.json({ error: 'Excel sheet is empty or invalid' }, { status: 400, headers: auth.corsHeaders });
       }
-      const rawRows: any[] = XLSX.utils.sheet_to_json(sheet);
+      const rawRows: unknown[] = XLSX.utils.sheet_to_json(sheet);
 
       if (!Array.isArray(rawRows) || rawRows.length === 0) {
-        return NextResponse.json({ error: 'No product rows found in the uploaded file' }, { status: 400, headers: corsHeaders });
+        return NextResponse.json({ error: 'No product rows found in the uploaded file' }, { status: 400, headers: auth.corsHeaders });
+      }
+      if (rawRows.length > MAX_BULK_ROWS) {
+        return NextResponse.json(
+          { error: `Maximum ${MAX_BULK_ROWS} rows per import supported` },
+          { status: 400, headers: auth.corsHeaders }
+        );
       }
 
       for (const row of rawRows) {
@@ -387,10 +432,16 @@ export async function POST(req: Request) {
       if (body && (body.mode === 'update' || body.mode === 'skip')) {
         mode = body.mode;
       }
-      const items = Array.isArray(body) ? body : body.products;
+      const items = Array.isArray(body) ? body : body?.products;
 
       if (!Array.isArray(items) || items.length === 0) {
-        return NextResponse.json({ error: 'No products provided in request body' }, { status: 400, headers: corsHeaders });
+        return NextResponse.json({ error: 'No products provided in request body' }, { status: 400, headers: auth.corsHeaders });
+      }
+      if (items.length > MAX_BULK_ROWS) {
+        return NextResponse.json(
+          { error: `Maximum ${MAX_BULK_ROWS} products per import supported` },
+          { status: 400, headers: auth.corsHeaders }
+        );
       }
 
       for (const item of items) {
@@ -402,7 +453,7 @@ export async function POST(req: Request) {
     if (parsedProducts.length === 0) {
       return NextResponse.json(
         { error: 'Could not find any valid product rows. Please check column headers (Product Code, Product Name, List Price).' },
-        { status: 400, headers: corsHeaders }
+        { status: 400, headers: auth.corsHeaders }
       );
     }
 
@@ -491,10 +542,9 @@ export async function POST(req: Request) {
         categories: store.categories,
         brands: store.brands,
       },
-      { headers: corsHeaders }
+      { headers: auth.corsHeaders }
     );
-  } catch (err: any) {
-    console.error('Bulk products import error:', err);
-    return NextResponse.json({ error: err.message || 'Server error importing products' }, { status: 500, headers: corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Server error importing products');
   }
 }

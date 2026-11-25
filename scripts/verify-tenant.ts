@@ -1,21 +1,22 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { TenantConfigSchema } from '../packages/core/src/schemas';
+import { resolveSafeTenantPaths } from './tenant-utils';
 
 async function main() {
   const args = process.argv.slice(2);
-  let tenant = process.env.APP_TENANT || 'havery-gold';
+  let rawTenant = process.env.APP_TENANT || 'havery-gold';
   for (let i = 0; i < args.length; i++) {
-    if (args[i].startsWith('--tenant=')) {
-      tenant = args[i].split('=')[1];
-    } else if (args[i] === '--tenant' && args[i + 1]) {
-      tenant = args[++i];
+    const arg = args[i] || '';
+    if (arg.startsWith('--tenant=')) {
+      rawTenant = arg.split('=')[1] || '';
+    } else if (arg === '--tenant' && args[i + 1]) {
+      rawTenant = args[++i] || '';
     }
   }
 
   const rootDir = path.resolve(__dirname, '..');
-  const tenantDir = path.join(rootDir, 'tenants', tenant);
-  const configFile = path.join(tenantDir, 'tenant.config.ts');
+  const { tenant, tenantDir, configFile } = resolveSafeTenantPaths(rootDir, rawTenant);
 
   console.log('\n======================================================');
   console.log(`🔍 TENANT HEALTH & CONFIG CHECK: [${tenant.toUpperCase()}]`);
@@ -51,8 +52,8 @@ async function main() {
   const googleJsonExists = fs.existsSync(path.join(assetsDir, 'google-services.json'));
 
   console.log('\nAsset Diagnostics:');
-  console.log(`   • icon.png:            ${iconExists ? '✅ Found' : '⚠️ Missing'}`);
-  console.log(`   • splash.png:          ${splashExists ? '✅ Found' : '⚠️ Missing'}`);
+  console.log(`   • icon.png:             ${iconExists ? '✅ Found' : '⚠️ Missing'}`);
+  console.log(`   • splash.png:           ${splashExists ? '✅ Found' : '⚠️ Missing'}`);
   console.log(`   • google-services.json: ${googleJsonExists ? '✅ Found' : '⚠️ Missing (push notifications disabled)'}`);
 
   console.log('\n======================================================');

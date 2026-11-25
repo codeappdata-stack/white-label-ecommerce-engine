@@ -111,34 +111,35 @@ export async function generateAndShareOrderPdf(params: GeneratePdfParams): Promi
     base64: true,
   });
 
-  const docDir = FileSystem.documentDirectory || FileSystem.cacheDirectory;
+  const cacheDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
   const cleanOrderNum = params.orderNumber.replace(/[^a-zA-Z0-9_-]/g, '');
   const cleanBrand = params.brandName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const targetFileName = `${cleanBrand}_${paperSize}_Slip_${cleanOrderNum}.pdf`;
 
   let finalShareUri = printResult.uri;
+  let tempDestinationUri: string | null = null;
 
-  if (docDir) {
-    const destinationUri = `${docDir}${targetFileName}`;
+  if (cacheDir) {
+    tempDestinationUri = `${cacheDir}${targetFileName}`;
 
     try {
       if (printResult.base64) {
-        await FileSystem.writeAsStringAsync(destinationUri, printResult.base64, {
+        await FileSystem.writeAsStringAsync(tempDestinationUri, printResult.base64, {
           encoding: FileSystem.EncodingType.Base64,
         });
       } else {
         await FileSystem.copyAsync({
           from: printResult.uri,
-          to: destinationUri,
+          to: tempDestinationUri,
         });
       }
 
-      const fileInfo = await FileSystem.getInfoAsync(destinationUri);
+      const fileInfo = await FileSystem.getInfoAsync(tempDestinationUri);
       if (fileInfo.exists) {
-        finalShareUri = destinationUri;
+        finalShareUri = tempDestinationUri;
       }
     } catch (err) {
-      console.warn('Document storage write fallback:', err);
+      console.warn('Cache storage write fallback:', err);
       finalShareUri = printResult.uri;
     }
   }
@@ -147,14 +148,23 @@ export async function generateAndShareOrderPdf(params: GeneratePdfParams): Promi
     finalShareUri = `file://${finalShareUri}`;
   }
 
-  const isAvailable = await Sharing.isAvailableAsync();
-  if (isAvailable) {
-    await Sharing.shareAsync(finalShareUri, {
-      mimeType: 'application/pdf',
-      dialogTitle: `${params.brandName} ${params.billingMode === 'with_bill' ? 'Tax Invoice' : 'Estimate'} (${paperSize} Slip) #${params.orderNumber}`,
-      UTI: 'com.adobe.pdf',
-    });
-  } else {
-    throw new Error('Sharing is not supported on this device');
+  try {
+    const isAvailable = await Sharing.isAvailableAsync();
+    if (isAvailable) {
+      await Sharing.shareAsync(finalShareUri, {
+        mimeType: 'application/pdf',
+        dialogTitle: `${params.brandName} ${params.billingMode === 'with_bill' ? 'Tax Invoice' : 'Estimate'} (${paperSize} Slip) #${params.orderNumber}`,
+        UTI: 'com.adobe.pdf',
+      });
+    } else {
+      throw new Error('Sharing is not supported on this device');
+    }
+  } finally {
+    if (tempDestinationUri) {
+      FileSystem.deleteAsync(tempDestinationUri, { idempotent: true }).catch(() => {});
+    }
+    if (printResult.uri && printResult.uri !== tempDestinationUri) {
+      FileSystem.deleteAsync(printResult.uri, { idempotent: true }).catch(() => {});
+    }
   }
 }

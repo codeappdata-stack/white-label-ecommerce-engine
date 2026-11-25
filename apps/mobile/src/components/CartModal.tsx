@@ -293,10 +293,9 @@ export const CartModal: React.FC<CartModalProps> = ({
 
     // Only record once per checkout
     if (!existingOrderNumber) {
-      try {
-        await submitOrder(orderPayload as any);
-      } catch {
-        // Continue even if network hiccup
+      const orderRes = await submitOrder(orderPayload as any);
+      if (!orderRes.success) {
+        Alert.alert('Order Notice', orderRes.error || 'Unable to sync order with server.');
       }
     }
 

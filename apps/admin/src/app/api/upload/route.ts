@@ -1,74 +1,127 @@
-import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { NextResponse } from 'next/server';
+import { jsonError, requireAdminAuth } from '@/lib/auth';
+import { corsHeadersFor } from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'POST, OPTIONS';
+const UPLOAD_DIR = path.resolve(process.cwd(), 'public', 'uploads');
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+function ensureUploadDir() {
+  if (!fs.existsSync(UPLOAD_DIR)) {
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  }
 }
 
-export async function POST(req: NextRequest) {
+/**
+ * Verifies raster image magic bytes for JPEG, PNG, or WebP (rejects SVG/HTML/executables).
+ */
+function detectRasterImageExtension(buffer: Buffer): '.jpg' | '.png' | '.webp' | null {
+  if (buffer.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return '.jpg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return '.png';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+
+  return null;
+}
+
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
+}
+
+export async function POST(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
   try {
-    const uploadDir = path.resolve(process.cwd(), 'public', 'uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    const contentLengthHeader = req.headers.get('content-length');
+    const contentLength = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
+    if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 1024 * 1024) {
+      return NextResponse.json(
+        { error: 'File payload exceeds the 5MB upload limit' },
+        { status: 413, headers: auth.corsHeaders }
+      );
     }
 
+    ensureUploadDir();
     const contentType = req.headers.get('content-type') || '';
+    let buffer: Buffer;
 
-    // Case 1: multipart/form-data upload
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       const file = formData.get('file') as File | null;
       if (!file) {
-        return NextResponse.json({ error: 'No file provided in form data' }, { status: 400, headers: corsHeaders });
+        return NextResponse.json(
+          { error: 'No file provided' },
+          { status: 400, headers: auth.corsHeaders }
+        );
       }
-
-      const bytes = await file.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const filename = `photo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
-      const filePath = path.join(uploadDir, filename);
-
-      fs.writeFileSync(filePath, buffer);
-
-      return NextResponse.json({
-        success: true,
-        url: `/uploads/${filename}`,
-        filename,
-      }, { headers: corsHeaders });
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return NextResponse.json(
+          { error: 'File exceeds 5MB upload size limit' },
+          { status: 413, headers: auth.corsHeaders }
+        );
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      buffer = Buffer.from(arrayBuffer);
+    } else {
+      const body = await req.json();
+      const base64 = typeof body?.base64 === 'string' ? body.base64 : '';
+      if (!base64 || base64.length > MAX_UPLOAD_BYTES * 1.5) {
+        return NextResponse.json(
+          { error: 'Missing or oversized image data (max 5MB)' },
+          { status: 400, headers: auth.corsHeaders }
+        );
+      }
+      const cleanBase64 = base64.replace(/^data:image\/[a-zA-Z+.-]+;base64,/, '');
+      buffer = Buffer.from(cleanBase64, 'base64');
     }
 
-    // Case 2: JSON base64 payload (from Expo ImagePicker or Web)
-    const body = await req.json();
-
-    if (body.base64) {
-      const cleanBase64 = body.base64.replace(/^data:image\/\w+;base64,/, '');
-      const buffer = Buffer.from(cleanBase64, 'base64');
-      const ext = (body.fileType ? body.fileType.split('/')[1] : body.filename ? body.filename.split('.').pop() : 'jpg') || 'jpg';
-      const cleanExt = ext.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const filename = `photo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${cleanExt}`;
-      const filePath = path.join(uploadDir, filename);
-
-      fs.writeFileSync(filePath, buffer);
-
-      return NextResponse.json({
-        success: true,
-        url: `/uploads/${filename}`,
-        filename,
-      }, { headers: corsHeaders });
+    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: 'Uploaded file must be non-empty and under 5MB' },
+        { status: 400, headers: auth.corsHeaders }
+      );
     }
 
-    return NextResponse.json(
-      { error: 'Unsupported upload format. Provide multipart file or base64 JSON.' },
-      { status: 400, headers: corsHeaders }
-    );
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Upload failed' }, { status: 500, headers: corsHeaders });
+    const ext = detectRasterImageExtension(buffer);
+    if (!ext) {
+      return NextResponse.json(
+        { error: 'Unsupported or invalid image content. Only JPEG, PNG, and WebP raster images are allowed.' },
+        { status: 400, headers: auth.corsHeaders }
+      );
+    }
+
+    const safeName = `${crypto.randomUUID()}${ext}`;
+    const filePath = path.join(UPLOAD_DIR, safeName);
+    await fs.promises.writeFile(filePath, buffer, { mode: 0o644 });
+
+    return NextResponse.json({ success: true, url: `/uploads/${safeName}` }, { headers: auth.corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Upload failed');
   }
 }

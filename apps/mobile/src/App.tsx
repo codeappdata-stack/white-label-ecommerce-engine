@@ -81,7 +81,7 @@ const MainScreen: React.FC = () => {
         // Silently sync server approval status in background
         if (c.phone) {
           syncCustomerStatus(c.phone).then((updated) => {
-            if (updated) setCustomer(updated);
+            setCustomer(updated);
           });
         }
       }

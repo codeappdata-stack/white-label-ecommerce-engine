@@ -424,10 +424,20 @@ export default function ProductsManagementPage() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File exceeds the 10MB import limit.');
+      return;
+    }
 
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const wb = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
+      const wb = XLSX.read(new Uint8Array(arrayBuffer), {
+        type: 'array',
+        sheetRows: 5005,
+        cellFormula: false,
+        cellHTML: false,
+        cellNF: false,
+      });
       const firstSheetName = wb.SheetNames[0];
       if (!firstSheetName) {
         alert('File contains no sheets');

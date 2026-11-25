@@ -112,7 +112,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
         setRegSuccessInfo({
           name: res.customer.name,
           phone: res.customer.phone,
-          password: res.defaultPassword || res.customer.password || '',
+          password: res.defaultPassword || '',
         });
       } else {
         Alert.alert('Registration Notice', res.message || 'Unable to register.');

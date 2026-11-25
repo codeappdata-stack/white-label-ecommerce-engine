@@ -1,6 +1,6 @@
-import { TenantConfig } from '@hg/core';
+import { PublicTenantConfig } from '@hg/core';
 
-export const activeTenantConfig: TenantConfig = {
+export const activeTenantConfig: PublicTenantConfig = {
   id: process.env.APP_TENANT || 'havery-gold',
   brandName: 'HG Store',
   tagline: 'Electrical products store',
@@ -28,7 +28,6 @@ export const activeTenantConfig: TenantConfig = {
   supabase: {
     url: process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://demo-haverygold.supabase.co',
     anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'demo-anon-key',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
     storageBucket: process.env.NEXT_PUBLIC_STORAGE_BUCKET || 'product-media',
   },
   firebase: {

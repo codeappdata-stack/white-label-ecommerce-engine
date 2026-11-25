@@ -1,27 +1,44 @@
 import { NextResponse } from 'next/server';
-import { getSettings, updateSettings } from '@/lib/store';
+import { getPublicSettings, updateSettings } from '@/lib/store';
+import { jsonError, requireAdminAuth } from '@/lib/auth';
+import { corsHeadersFor } from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'GET, POST, PUT, OPTIONS';
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
 }
 
-export async function GET() {
-  const settings = getSettings();
-  return NextResponse.json(settings, { headers: corsHeaders });
+export async function GET(req: Request) {
+  try {
+    const settings = getPublicSettings();
+    return NextResponse.json(settings, { headers: corsHeadersFor(req, METHODS) });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Unable to load settings');
+  }
+}
+
+async function handleUpdate(req: Request) {
+  const auth = requireAdminAuth(req, METHODS);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const body = await req.json();
+    const updated = updateSettings({
+      brandName: typeof body?.brandName === 'string' ? body.brandName : undefined,
+      whatsappNumber: typeof body?.whatsappNumber === 'string' ? body.whatsappNumber : undefined,
+      primaryColor: typeof body?.primaryColor === 'string' ? body.primaryColor : undefined,
+    });
+    return NextResponse.json({ success: true, settings: updated }, { headers: auth.corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to update settings');
+  }
 }
 
 export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const updated = updateSettings(body);
-    return NextResponse.json({ success: true, settings: updated }, { headers: corsHeaders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
-  }
+  return handleUpdate(req);
+}
+
+export async function PUT(req: Request) {
+  return handleUpdate(req);
 }

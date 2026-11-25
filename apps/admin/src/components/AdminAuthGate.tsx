@@ -29,12 +29,21 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => {
-    const authStatus = localStorage.getItem('hg_admin_auth');
-    if (authStatus === 'true') {
-      setIsAuthenticated(true);
-    } else {
-      setIsAuthenticated(false);
-    }
+    let mounted = true;
+    localStorage.removeItem('hg_admin_auth');
+    fetch('/api/auth', { method: 'GET', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data) => {
+        if (mounted) {
+          setIsAuthenticated(Boolean(data?.authenticated));
+        }
+      })
+      .catch(() => {
+        if (mounted) setIsAuthenticated(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -55,8 +64,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       const data = await res.json();
-      if (data.success) {
-        localStorage.setItem('hg_admin_auth', 'true');
+      if (res.ok && data.success) {
         setIsAuthenticated(true);
       } else {
         setError(data.error || 'Incorrect Admin Access Key');
@@ -74,8 +82,8 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       setResetError('Please enter the Master Recovery Key');
       return;
     }
-    if (!newResetPassword || newResetPassword.length < 4) {
-      setResetError('New password must be at least 4 characters');
+    if (!newResetPassword || newResetPassword.trim().length < 8) {
+      setResetError('New password must be at least 8 characters');
       return;
     }
 
@@ -115,6 +123,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const logout = () => {
     localStorage.removeItem('hg_admin_auth');
+    fetch('/api/auth', { method: 'DELETE' }).catch(() => {});
     setIsAuthenticated(false);
     setPassword('');
   };
@@ -236,7 +245,7 @@ export const AdminAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        New Admin Password (min 4 chars)
+                        New Admin Password (min 8 chars)
                       </label>
                       <input
                         type="text"

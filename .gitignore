@@ -18,9 +18,14 @@ apps/mobile/ios/
 .expo/
 *.orig.*
 
-# Environment variables and secrets
+# Environment variables, local secrets, and uploads
 .env
 .env*.local
+tenants/*/.env.local
+tenants/*/assets/google-services.json
+apps/admin/data/.session-secret
+apps/admin/public/uploads/*
+!apps/admin/public/uploads/.gitkeep
 *.pem
 *.key
 google-services.json.secret

@@ -1,12 +1,27 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { calculateItemPricing, round2 } from '@hg/core';
 import { HAVERY_GOLD_CATEGORIES, HAVERY_GOLD_PRODUCTS, SeedCategory, SeedProduct } from '@hg/database';
+import {
+  generateRandomCustomerPassword,
+  hashPassword,
+  isHashedPassword,
+  verifyPassword,
+  writeFileAtomic,
+} from './security';
 
 export interface StoreSettings {
   brandName: string;
   whatsappNumber: string;
   primaryColor: string;
   adminPassword?: string;
+}
+
+export interface PublicStoreSettings {
+  brandName: string;
+  whatsappNumber: string;
+  primaryColor: string;
 }
 
 export interface StoreOrder {
@@ -35,10 +50,27 @@ export interface StoreCustomer {
   name: string;
   phone: string;
   gstin: string;
-  password: string; // First 4 letters of name (UPPERCASE) + first 4 digits of phone
+  password: string; // Stored salted scrypt$ hash
   status: 'pending' | 'approved' | 'rejected';
   registeredAt: string;
   approvedAt?: string;
+}
+
+export type PublicCustomer = Omit<StoreCustomer, 'password'>;
+
+export function sanitizeCustomer(c: StoreCustomer): PublicCustomer {
+  const { password: _omitted, ...safe } = c;
+  return safe;
+}
+
+export class StoreError extends Error {
+  statusCode: number;
+  code: string;
+  constructor(message: string, statusCode = 400, code = 'STORE_ERROR') {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+  }
 }
 
 export interface StoreBrand {
@@ -112,154 +144,19 @@ const INITIAL_PRODUCTS: SeedProduct[] = [
 export function getStore(): AppStoreData {
   ensureDataDir();
   if (!fs.existsSync(STORE_FILE)) {
+    const initialRawAdmin =
+      process.env.ADMIN_PASSWORD?.trim() || crypto.randomBytes(9).toString('base64url');
+    if (!process.env.ADMIN_PASSWORD?.trim()) {
+      console.warn(
+        `[HG Store] Initialized new store.json with generated bootstrap admin access key: ${initialRawAdmin} (please change after first login)`
+      );
+    }
     const initial: AppStoreData = {
       settings: {
         brandName: 'Havery Gold',
         whatsappNumber: '919876543210',
         primaryColor: '#c91f31',
-        adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
-      },
-      categories: HAVERY_GOLD_CATEGORIES,
-      brands: [
-        { name: 'Havery Gold', slug: 'havery-gold', icon: '▣', sortOrder: 1 },
-        { name: 'CONA', slug: 'cona', icon: '▤', sortOrder: 2 },
-        { name: 'HI-FI', slug: 'hi-fi', icon: '▤', sortOrder: 3 },
-      ],
-      banners: INITIAL_BANNERS,
-      products: INITIAL_PRODUCTS,
-      orders: [
-        {
-          id: 'ord-init-1',
-          orderNumber: 'HG-849201',
-          billingMode: 'with_bill',
-          customerName: 'Rajesh Sharma',
-          customerPhone: '919876543210',
-          customerTtNumber: '4821',
-          customerAddress: 'Shop 12, Electrical Market, Chandni Chowk, Delhi',
-          subtotal: 3100.0,
-          gstTotal: 558.0,
-          grandTotal: 3658.0,
-          status: 'pending',
-          itemsSummary: 'Premium Gold 4 Way (x2), Metal Box 4MM (x10)',
-          createdAt: new Date().toISOString(),
-        },
-      ],
-      customers: [
-        {
-          id: 'cust-demo-1',
-          name: 'Rajesh Sharma',
-          phone: '9876543210',
-          gstin: '29ABCDE1234F1Z5',
-          password: 'RAJE9876',
-          status: 'approved',
-          registeredAt: new Date().toISOString(),
-          approvedAt: new Date().toISOString(),
-        },
-      ],
-    };
-    fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), 'utf-8');
-    return initial;
-  }
-
-  try {
-    const raw = fs.readFileSync(STORE_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-
-    if (!parsed.settings) {
-      parsed.settings = {
-        brandName: 'Havery Gold',
-        whatsappNumber: '919876543210',
-        primaryColor: '#c91f31',
-        adminPassword: 'admin123',
-      };
-    }
-    if (!parsed.settings.adminPassword) {
-      parsed.settings.adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
-    }
-
-    if (!parsed.customers || !Array.isArray(parsed.customers)) {
-      parsed.customers = [
-        {
-          id: 'cust-demo-1',
-          name: 'Rajesh Sharma',
-          phone: '9876543210',
-          gstin: '29ABCDE1234F1Z5',
-          password: 'RAJE9876',
-          status: 'approved',
-          registeredAt: new Date().toISOString(),
-          approvedAt: new Date().toISOString(),
-        },
-      ];
-      fs.writeFileSync(STORE_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-    }
-
-    if (!parsed.brands || !Array.isArray(parsed.brands)) {
-      parsed.brands = [
-        { name: 'Havery Gold', slug: 'havery-gold', icon: '▣', sortOrder: 1 },
-        { name: 'CONA', slug: 'cona', icon: '▤', sortOrder: 2 },
-        { name: 'HI-FI', slug: 'hi-fi', icon: '▤', sortOrder: 3 },
-      ];
-      fs.writeFileSync(STORE_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-    }
-
-    if (!parsed.banners || !Array.isArray(parsed.banners)) {
-      parsed.banners = [...INITIAL_BANNERS];
-      fs.writeFileSync(STORE_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-    }
-
-    // Ensure every customer has a unique customerCode (e.g. HG-CUST-1001)
-    if (parsed.customers && Array.isArray(parsed.customers)) {
-      let maxSeq = 1000;
-      let hasMissing = false;
-      parsed.customers.forEach((c: StoreCustomer) => {
-        if (c.customerCode) {
-          const match = c.customerCode.match(/(\d+)$/);
-          if (match && match[1]) {
-            const num = parseInt(match[1], 10);
-            if (num > maxSeq) maxSeq = num;
-          }
-        }
-      });
-      parsed.customers.forEach((c: StoreCustomer) => {
-        if (!c.customerCode) {
-          maxSeq += 1;
-          c.customerCode = `HG-CUST-${maxSeq}`;
-          hasMissing = true;
-        }
-      });
-      if (hasMissing) {
-        fs.writeFileSync(STORE_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-      }
-    }
-
-    // Link customerCode to past orders if missing
-    if (parsed.orders && Array.isArray(parsed.orders) && parsed.customers) {
-      let ordersUpdated = false;
-      parsed.orders.forEach((o: StoreOrder) => {
-        if (!o.customerCode && o.customerPhone) {
-          const cleanP = o.customerPhone.replace(/[^0-9]/g, '').slice(-10);
-          const matched = parsed.customers.find(
-            (c: StoreCustomer) => c.phone && c.phone.replace(/[^0-9]/g, '').slice(-10) === cleanP
-          );
-          if (matched && matched.customerCode) {
-            o.customerCode = matched.customerCode;
-            ordersUpdated = true;
-          }
-        }
-      });
-      if (ordersUpdated) {
-        fs.writeFileSync(STORE_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-      }
-    }
-
-    return parsed;
-  } catch {
-    return {
-      settings: {
-        brandName: 'Havery Gold',
-        whatsappNumber: '919876543210',
-        primaryColor: '#c91f31',
-        adminPassword: 'admin123',
+        adminPassword: hashPassword(initialRawAdmin),
       },
       categories: HAVERY_GOLD_CATEGORIES,
       brands: [
@@ -270,25 +167,123 @@ export function getStore(): AppStoreData {
       banners: INITIAL_BANNERS,
       products: INITIAL_PRODUCTS,
       orders: [],
-      customers: [
-        {
-          id: 'cust-demo-1',
-          name: 'Rajesh Sharma',
-          phone: '9876543210',
-          gstin: '29ABCDE1234F1Z5',
-          password: 'RAJE9876',
-          status: 'approved',
-          registeredAt: new Date().toISOString(),
-          approvedAt: new Date().toISOString(),
-        },
-      ],
+      customers: [],
     };
+    writeFileAtomic(STORE_FILE, JSON.stringify(initial, null, 2));
+    return initial;
   }
+
+  let parsed: AppStoreData;
+  try {
+    const raw = fs.readFileSync(STORE_FILE, 'utf-8');
+    parsed = JSON.parse(raw) as AppStoreData;
+  } catch (err: any) {
+    console.error('[HG Store] Failed to read or parse store.json:', err?.message || err);
+    throw new StoreError('Data store is temporarily unavailable or corrupted.', 503, 'STORE_UNAVAILABLE');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
+    throw new StoreError('Data store structure is invalid.', 503, 'STORE_INVALID');
+  }
+
+  let migrated = false;
+
+  if (!parsed.settings) {
+    const rawAdmin = process.env.ADMIN_PASSWORD?.trim() || crypto.randomBytes(9).toString('base64url');
+    parsed.settings = {
+      brandName: 'Havery Gold',
+      whatsappNumber: '919876543210',
+      primaryColor: '#c91f31',
+      adminPassword: hashPassword(rawAdmin),
+    };
+    migrated = true;
+  }
+
+  if (!parsed.settings.adminPassword) {
+    const rawAdmin = process.env.ADMIN_PASSWORD?.trim() || crypto.randomBytes(9).toString('base64url');
+    parsed.settings.adminPassword = hashPassword(rawAdmin);
+    migrated = true;
+  } else if (!isHashedPassword(parsed.settings.adminPassword)) {
+    parsed.settings.adminPassword = hashPassword(parsed.settings.adminPassword);
+    migrated = true;
+  }
+
+  if (!parsed.customers || !Array.isArray(parsed.customers)) {
+    parsed.customers = [];
+    migrated = true;
+  } else {
+    for (const c of parsed.customers) {
+      if (c.password && !isHashedPassword(c.password)) {
+        c.password = hashPassword(c.password, true);
+        migrated = true;
+      } else if (!c.password) {
+        c.password = hashPassword(generateRandomCustomerPassword(), true);
+        migrated = true;
+      }
+    }
+  }
+
+  if (!parsed.brands || !Array.isArray(parsed.brands)) {
+    parsed.brands = [
+      { name: 'Havery Gold', slug: 'havery-gold', icon: '▣', sortOrder: 1 },
+      { name: 'CONA', slug: 'cona', icon: '▤', sortOrder: 2 },
+      { name: 'HI-FI', slug: 'hi-fi', icon: '▤', sortOrder: 3 },
+    ];
+    migrated = true;
+  }
+
+  if (!parsed.banners || !Array.isArray(parsed.banners)) {
+    parsed.banners = [...INITIAL_BANNERS];
+    migrated = true;
+  }
+
+  // Ensure every customer has a unique customerCode (e.g. HG-CUST-1001)
+  if (parsed.customers.length > 0) {
+    let maxSeq = 1000;
+    parsed.customers.forEach((c: StoreCustomer) => {
+      if (c.customerCode) {
+        const match = c.customerCode.match(/(\d+)$/);
+        if (match && match[1]) {
+          const num = parseInt(match[1], 10);
+          if (num > maxSeq) maxSeq = num;
+        }
+      }
+    });
+    parsed.customers.forEach((c: StoreCustomer) => {
+      if (!c.customerCode) {
+        maxSeq += 1;
+        c.customerCode = `HG-CUST-${maxSeq}`;
+        migrated = true;
+      }
+    });
+  }
+
+  // Link customerCode to past orders if missing
+  if (parsed.orders.length > 0 && parsed.customers.length > 0) {
+    parsed.orders.forEach((o: StoreOrder) => {
+      if (!o.customerCode && o.customerPhone) {
+        const cleanP = o.customerPhone.replace(/[^0-9]/g, '').slice(-10);
+        const matched = parsed.customers.find(
+          (c: StoreCustomer) => c.phone && c.phone.replace(/[^0-9]/g, '').slice(-10) === cleanP
+        );
+        if (matched && matched.customerCode) {
+          o.customerCode = matched.customerCode;
+          migrated = true;
+        }
+      }
+    });
+  }
+
+  if (migrated) {
+    writeFileAtomic(STORE_FILE, JSON.stringify(parsed, null, 2));
+  }
+
+  return parsed;
 }
 
 export function saveStore(data: AppStoreData): void {
   ensureDataDir();
-  fs.writeFileSync(STORE_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  writeFileAtomic(STORE_FILE, JSON.stringify(data, null, 2));
 }
 
 export function getProducts(): SeedProduct[] {
@@ -623,53 +618,133 @@ export function getOrders(): StoreOrder[] {
   return getStore().orders;
 }
 
-export function addOrder(order: Partial<StoreOrder>): StoreOrder {
-  const store = getStore();
-  const orderNumber = order.orderNumber || `HG-${Date.now().toString().slice(-6)}`;
+function normalizeLast10(phone: string): string {
+  return String(phone || '').replace(/[^0-9]/g, '').slice(-10);
+}
 
-  // Strict deduplication: if this orderNumber already exists, update & return it without duplicate insertion
+export function addOrder(
+  order: Partial<StoreOrder>,
+  actorContext?: { role: 'admin' | 'customer'; customerPhone?: string; customerCode?: string }
+): StoreOrder {
+  const store = getStore();
+  const billingMode: 'with_bill' | 'without_bill' =
+    order.billingMode === 'without_bill' ? 'without_bill' : 'with_bill';
+
+  const rawItems = Array.isArray(order.items) ? order.items : [];
+  if (rawItems.length === 0 || rawItems.length > 500) {
+    throw new StoreError('Order must contain between 1 and 500 items.', 400, 'INVALID_ITEMS');
+  }
+
+  const customerPhoneClean = normalizeLast10(actorContext?.customerPhone || order.customerPhone || '');
+  if (customerPhoneClean.length < 10) {
+    throw new StoreError('Valid customer phone number is required.', 400, 'INVALID_PHONE');
+  }
+
+  const orderNumber =
+    order.orderNumber && /^[A-Z0-9-]{4,30}$/i.test(order.orderNumber.trim())
+      ? order.orderNumber.trim()
+      : `HG-${Date.now().toString().slice(-6)}`;
+
   const existingOrder = store.orders.find((o) => o.orderNumber === orderNumber);
   if (existingOrder) {
-    existingOrder.customerName = order.customerName || existingOrder.customerName;
-    existingOrder.customerPhone = order.customerPhone || existingOrder.customerPhone;
-    if (order.customerTtNumber) existingOrder.customerTtNumber = order.customerTtNumber;
-    if (order.customerCode) existingOrder.customerCode = order.customerCode;
+    const existingPhone = normalizeLast10(existingOrder.customerPhone);
+    const sameOwner = existingPhone === customerPhoneClean;
+    if (!sameOwner && actorContext?.role !== 'admin') {
+      throw new StoreError('Order number already exists.', 409, 'ORDER_COLLISION');
+    }
+    if (existingOrder.status !== 'pending' && actorContext?.role !== 'admin') {
+      throw new StoreError('Processed orders cannot be modified.', 409, 'ORDER_LOCKED');
+    }
+    if (order.customerTtNumber) existingOrder.customerTtNumber = String(order.customerTtNumber).slice(0, 40);
     saveStore(store);
     return existingOrder;
   }
 
-  let customerCode = order.customerCode;
-  if (!customerCode && order.customerPhone) {
-    const cleanP = order.customerPhone.replace(/[^0-9]/g, '').slice(-10);
-    const matched = store.customers?.find(
-      (c) => c.phone && c.phone.replace(/[^0-9]/g, '').slice(-10) === cleanP
-    );
-    if (matched && matched.customerCode) {
-      customerCode = matched.customerCode;
-    }
+  // Build catalog lookup for authoritative server-side pricing
+  const catalogByCode = new Map<string, SeedProduct>();
+  for (const p of store.products) {
+    const codeKey = p.code.trim().toUpperCase();
+    catalogByCode.set(codeKey, p);
+    catalogByCode.set(`PROD-${codeKey}`, p);
   }
 
+  let serverSubtotal = 0;
+  let serverGstTotal = 0;
+  let serverGrandTotal = 0;
+
+  const verifiedItems = rawItems.map((rawIt: any) => {
+    const codeKey = String(rawIt.productCode || rawIt.code || rawIt.productId || '').trim().toUpperCase();
+    const catProd = catalogByCode.get(codeKey);
+    if (!catProd) {
+      throw new StoreError(`Unknown catalog product: ${codeKey || 'missing'}`, 400, 'UNKNOWN_PRODUCT');
+    }
+    const qty = Math.floor(Number(rawIt.quantity || rawIt.qty || 0));
+    if (!Number.isFinite(qty) || qty < 1 || qty > 100000) {
+      throw new StoreError(`Invalid quantity for product ${catProd.code}.`, 400, 'INVALID_QUANTITY');
+    }
+
+    const catalogDiscount =
+      billingMode === 'without_bill' && catProd.withoutBillDiscountPct !== undefined
+        ? Number(catProd.withoutBillDiscountPct)
+        : Number(catProd.discountPct || 0);
+    const catalogGst = Number(catProd.gstRate ?? 18);
+    const pricing = calculateItemPricing(Number(catProd.listPrice), catalogDiscount, catalogGst, billingMode);
+
+    serverSubtotal += round2(pricing.netPrice * qty);
+    serverGstTotal += round2(pricing.gstAmount * qty);
+    serverGrandTotal += round2(pricing.finalPrice * qty);
+
+    return {
+      productId: `prod-${catProd.code.toLowerCase()}`,
+      productCode: catProd.code,
+      productName: catProd.name,
+      categoryName: catProd.categoryName || 'General',
+      brand: catProd.brand || 'HG STORE',
+      brandAlias: (catProd as any).brandAlias,
+      series: (catProd as any).series,
+      seriesAlias: (catProd as any).seriesAlias,
+      description: catProd.description || catProd.name,
+      quantity: qty,
+      listPrice: pricing.listPrice,
+      discountPct: pricing.discountPct,
+      netPrice: pricing.netPrice,
+      gstRate: pricing.gstRate,
+      gstAmount: pricing.gstAmount,
+      finalPrice: pricing.finalPrice,
+    };
+  });
+
+  serverSubtotal = billingMode === 'without_bill' ? round2(serverGrandTotal) : round2(serverSubtotal);
+  serverGstTotal = billingMode === 'without_bill' ? 0 : round2(serverGstTotal);
+  serverGrandTotal = round2(serverGrandTotal);
+
+  let customerCode = actorContext?.customerCode || order.customerCode;
+  if (!customerCode) {
+    const matched = store.customers?.find((c) => normalizeLast10(c.phone) === customerPhoneClean);
+    if (matched?.customerCode) customerCode = matched.customerCode;
+  }
+
+  const safePhone = String(actorContext?.customerPhone || order.customerPhone || '').replace(/[^0-9]/g, '');
+
   const newOrder: StoreOrder = {
-    id: `ord-${Date.now()}`,
+    id: `ord-${crypto.randomUUID()}`,
     orderNumber,
     customerCode: customerCode || undefined,
-    billingMode: order.billingMode || 'with_bill',
-    customerName: order.customerName || 'Anonymous Customer',
-    customerPhone: order.customerPhone || '',
-    customerTtNumber: order.customerTtNumber || undefined,
-    customerAddress: order.customerAddress || 'Address not provided (admin will contact directly)',
-    customerGstin: order.customerGstin,
-    subtotal: Number(order.subtotal || 0),
-    gstTotal: Number(order.gstTotal || 0),
-    grandTotal: Number(order.grandTotal || 0),
-    status: order.status || 'pending',
-    itemsSummary:
-      order.itemsSummary ||
-      (order.items && Array.isArray(order.items)
-        ? order.items.map((it) => `${it.productName || it.productCode} (x${it.quantity})`).join(', ')
-        : 'Wholesale items'),
-    items: order.items,
-    notes: order.notes,
+    billingMode,
+    customerName: String(order.customerName || 'Wholesale Customer').trim().slice(0, 120),
+    customerPhone: safePhone,
+    customerTtNumber: order.customerTtNumber ? String(order.customerTtNumber).trim().slice(0, 40) : undefined,
+    customerAddress:
+      String(order.customerAddress || '').trim().slice(0, 300) ||
+      'Address not provided (admin will contact directly)',
+    customerGstin: order.customerGstin ? String(order.customerGstin).trim().toUpperCase().slice(0, 20) : undefined,
+    subtotal: serverSubtotal,
+    gstTotal: serverGstTotal,
+    grandTotal: serverGrandTotal,
+    status: 'pending',
+    itemsSummary: verifiedItems.map((it) => `${it.productName} (x${it.quantity})`).join(', '),
+    items: verifiedItems,
+    notes: order.notes ? String(order.notes).trim().slice(0, 500) : undefined,
     createdAt: new Date().toISOString(),
   };
 
@@ -680,6 +755,10 @@ export function addOrder(order: Partial<StoreOrder>): StoreOrder {
 
 export function updateOrderStatus(orderId: string, status: StoreOrder['status']): StoreOrder[] {
   const store = getStore();
+  const allowed: StoreOrder['status'][] = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+  if (!allowed.includes(status)) {
+    throw new StoreError('Invalid order status.', 400, 'INVALID_STATUS');
+  }
   const target = store.orders.find((o) => o.id === orderId || o.orderNumber === orderId);
   if (target) {
     target.status = status;
@@ -692,47 +771,65 @@ export function getSettings(): StoreSettings {
   return getStore().settings;
 }
 
-export function updateSettings(newSettings: Partial<StoreSettings>): StoreSettings {
-  const store = getStore();
-  store.settings = { ...store.settings, ...newSettings };
-  saveStore(store);
+export function getPublicSettings(): PublicStoreSettings {
+  const s = getStore().settings;
+  return {
+    brandName: s.brandName,
+    whatsappNumber: s.whatsappNumber,
+    primaryColor: s.primaryColor,
+  };
+}
 
-  // Sync to tenants/havery-gold/tenant.config.ts if it exists
-  try {
-    const configPath = path.resolve(process.cwd(), '../../tenants/havery-gold/tenant.config.ts');
-    if (fs.existsSync(configPath) && newSettings.whatsappNumber) {
-      let content = fs.readFileSync(configPath, 'utf-8');
-      content = content.replace(
-        /whatsappNumber:\s*['"][0-9]+['"]/,
-        `whatsappNumber: '${newSettings.whatsappNumber}'`
-      );
-      fs.writeFileSync(configPath, content, 'utf-8');
-    }
-  } catch (err) {
-    console.warn('Could not sync tenant.config.ts:', err);
+export function verifyAdminCredential(passwordAttempt: string): boolean {
+  const settings = getStore().settings;
+  if (!settings.adminPassword) return false;
+  return verifyPassword(passwordAttempt, settings.adminPassword);
+}
+
+export function updateAdminPassword(newPassword: string): void {
+  const clean = newPassword.trim();
+  if (clean.length < 8) {
+    throw new StoreError('New password must be at least 8 characters long.', 400, 'WEAK_PASSWORD');
   }
-
-  return store.settings;
-}
-
-/**
- * Customer Default Password Rule:
- * First 4 letters of customer name (UPPERCASE) + first 4 digits of mobile number
- * Example: Name "Rajesh Sharma", Mobile "9876543210" -> "RAJE9876"
- */
-export function generateDefaultPassword(name: string, phone: string): string {
-  const lettersOnly = name.replace(/[^a-zA-Z]/g, '').toUpperCase();
-  const namePart = lettersOnly.length >= 4 ? lettersOnly.slice(0, 4) : lettersOnly.padEnd(4, 'X');
-  const digitsOnly = phone.replace(/[^0-9]/g, '');
-  const localDigits =
-    digitsOnly.length > 10 && digitsOnly.startsWith('91') ? digitsOnly.slice(2) : digitsOnly;
-  const phonePart = localDigits.length >= 4 ? localDigits.slice(0, 4) : localDigits.padEnd(4, '0');
-  return `${namePart}${phonePart}`;
-}
-
-export function getCustomers(): StoreCustomer[] {
   const store = getStore();
-  return store.customers || [];
+  store.settings.adminPassword = hashPassword(clean);
+  saveStore(store);
+}
+
+export function updateSettings(newSettings: Partial<PublicStoreSettings>): PublicStoreSettings {
+  const store = getStore();
+  if (typeof newSettings.brandName === 'string' && newSettings.brandName.trim().length >= 2) {
+    store.settings.brandName = newSettings.brandName.trim().slice(0, 100);
+  }
+  if (typeof newSettings.whatsappNumber === 'string') {
+    const cleanPhone = newSettings.whatsappNumber.replace(/[^0-9]/g, '');
+    if (!/^[0-9]{10,15}$/.test(cleanPhone)) {
+      throw new StoreError('WhatsApp number must be 10-15 digits.', 400, 'INVALID_WHATSAPP');
+    }
+    store.settings.whatsappNumber = cleanPhone;
+  }
+  if (typeof newSettings.primaryColor === 'string') {
+    if (!/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(newSettings.primaryColor.trim())) {
+      throw new StoreError('Primary color must be a valid hex code.', 400, 'INVALID_COLOR');
+    }
+    store.settings.primaryColor = newSettings.primaryColor.trim();
+  }
+  saveStore(store);
+  return {
+    brandName: store.settings.brandName,
+    whatsappNumber: store.settings.whatsappNumber,
+    primaryColor: store.settings.primaryColor,
+  };
+}
+
+export function getCustomers(): PublicCustomer[] {
+  const store = getStore();
+  return (store.customers || []).map(sanitizeCustomer);
+}
+
+export function findCustomerByIdInternal(id: string): StoreCustomer | undefined {
+  const store = getStore();
+  return (store.customers || []).find((c) => c.id === id);
 }
 
 export function generateCustomerCode(existingCustomers: StoreCustomer[] = []): string {
@@ -753,54 +850,63 @@ export function registerCustomer(data: {
   name: string;
   phone: string;
   gstin?: string;
-}): { customer: StoreCustomer; isNew: boolean } {
+}): { customer: PublicCustomer; defaultPassword: string; isNew: boolean } {
   const store = getStore();
   if (!store.customers) store.customers = [];
 
-  const cleanPhone = data.phone.replace(/[^0-9]/g, '');
-  const localDigits =
-    cleanPhone.length > 10 && cleanPhone.startsWith('91') ? cleanPhone.slice(2) : cleanPhone;
+  const cleanName = String(data.name || '').trim().slice(0, 120);
+  if (cleanName.length < 2) {
+    throw new StoreError('Customer name must be at least 2 characters.', 400, 'INVALID_NAME');
+  }
 
-  const defaultPassword = generateDefaultPassword(data.name, data.phone);
+  const cleanPhone = String(data.phone || '').replace(/[^0-9]/g, '');
+  if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+    throw new StoreError('Enter a valid 10-15 digit mobile number.', 400, 'INVALID_PHONE');
+  }
+
+  const localDigits =
+    cleanPhone.length > 10 && cleanPhone.startsWith('91') ? cleanPhone.slice(2) : cleanPhone.slice(-10);
 
   const existingIdx = store.customers.findIndex((c) => {
     const cp = c.phone.replace(/[^0-9]/g, '');
-    const cLocal = cp.length > 10 && cp.startsWith('91') ? cp.slice(2) : cp;
+    const cLocal = cp.length > 10 && cp.startsWith('91') ? cp.slice(2) : cp.slice(-10);
     return cLocal === localDigits;
   });
 
-  if (existingIdx >= 0 && store.customers[existingIdx]) {
-    const existing = store.customers[existingIdx]!;
-    existing.name = data.name.trim();
-    if (data.gstin) existing.gstin = data.gstin.trim().toUpperCase();
-    existing.password = defaultPassword;
-    if (!existing.customerCode) {
-      existing.customerCode = generateCustomerCode(store.customers);
-    }
-    saveStore(store);
-    return { customer: existing, isNew: false };
+  if (existingIdx >= 0) {
+    throw new StoreError(
+      'An account with this mobile number already exists. Please log in or contact Admin.',
+      409,
+      'PHONE_EXISTS'
+    );
   }
 
+  const rawPassword = generateRandomCustomerPassword();
+
   const newCustomer: StoreCustomer = {
-    id: `cust-${Date.now()}`,
+    id: `cust-${crypto.randomUUID()}`,
     customerCode: generateCustomerCode(store.customers),
-    name: data.name.trim(),
+    name: cleanName,
     phone: cleanPhone,
-    gstin: (data.gstin || '').trim().toUpperCase(),
-    password: defaultPassword,
-    status: 'pending', // Requires admin approval!
+    gstin: (data.gstin || '').trim().toUpperCase().slice(0, 20),
+    password: hashPassword(rawPassword, true),
+    status: 'pending',
     registeredAt: new Date().toISOString(),
   };
 
   store.customers.unshift(newCustomer);
   saveStore(store);
-  return { customer: newCustomer, isNew: true };
+  return { customer: sanitizeCustomer(newCustomer), defaultPassword: rawPassword, isNew: true };
 }
 
 export function updateCustomerStatus(
   customerId: string,
   status: 'approved' | 'rejected' | 'pending'
-): StoreCustomer[] {
+): PublicCustomer[] {
+  const allowed: Array<'approved' | 'rejected' | 'pending'> = ['approved', 'rejected', 'pending'];
+  if (!allowed.includes(status)) {
+    throw new StoreError('Invalid customer status.', 400, 'INVALID_STATUS');
+  }
   const store = getStore();
   const target = store.customers.find(
     (c) => c.id === customerId || c.phone.replace(/[^0-9]/g, '') === customerId.replace(/[^0-9]/g, '')
@@ -814,48 +920,41 @@ export function updateCustomerStatus(
     saveStore(store);
   }
 
-  return store.customers;
+  return store.customers.map(sanitizeCustomer);
 }
 
 export function verifyCustomerLogin(
   phone: string,
   passwordAttempt: string
-): { success: boolean; customer?: StoreCustomer; message: string } {
+): {
+  success: boolean;
+  status?: 'pending' | 'approved' | 'rejected';
+  customer?: PublicCustomer;
+  internalCustomer?: StoreCustomer;
+  message: string;
+} {
   const store = getStore();
-  const cleanPhone = phone.replace(/[^0-9]/g, '');
+  const cleanPhone = String(phone || '').replace(/[^0-9]/g, '');
   const localDigits =
-    cleanPhone.length > 10 && cleanPhone.startsWith('91') ? cleanPhone.slice(2) : cleanPhone;
+    cleanPhone.length > 10 && cleanPhone.startsWith('91') ? cleanPhone.slice(2) : cleanPhone.slice(-10);
 
   const customer = (store.customers || []).find((c) => {
     const cp = c.phone.replace(/[^0-9]/g, '');
-    const cLocal = cp.length > 10 && cp.startsWith('91') ? cp.slice(2) : cp;
+    const cLocal = cp.length > 10 && cp.startsWith('91') ? cp.slice(2) : cp.slice(-10);
     return cLocal === localDigits;
   });
 
-  if (!customer) {
+  if (!customer || !verifyPassword(passwordAttempt || '', customer.password || '', { caseInsensitive: true })) {
     return {
       success: false,
-      message: 'Mobile number not found. Please tap "Register New Account" first.',
-    };
-  }
-
-  const expectedPass = generateDefaultPassword(customer.name, customer.phone).toUpperCase();
-  const inputPass = (passwordAttempt || '').trim().toUpperCase();
-  const storedPass = (customer.password || '').trim().toUpperCase();
-
-  const isPasswordCorrect = inputPass === storedPass || inputPass === expectedPass;
-
-  if (!isPasswordCorrect) {
-    return {
-      success: false,
-      message: 'Incorrect password. Please check your password and try again.',
+      message: 'Incorrect mobile number or password. Please check your credentials and try again.',
     };
   }
 
   if (customer.status === 'pending') {
     return {
       success: false,
-      customer,
+      status: 'pending',
       message:
         'Your registration is currently PENDING Admin approval. Once approved by Havery Gold Admin, your login will activate automatically.',
     };
@@ -864,26 +963,28 @@ export function verifyCustomerLogin(
   if (customer.status === 'rejected') {
     return {
       success: false,
-      customer,
+      status: 'rejected',
       message: 'Your registration was rejected by Admin. Please contact support.',
     };
   }
 
   return {
     success: true,
-    customer,
+    status: 'approved',
+    customer: sanitizeCustomer(customer),
+    internalCustomer: customer,
     message: 'Login successful',
   };
 }
 
-export function deleteCustomer(customerId: string): StoreCustomer[] {
+export function deleteCustomer(customerId: string): PublicCustomer[] {
   return bulkDeleteCustomers([customerId]);
 }
 
-export function bulkDeleteCustomers(customerIds: string[]): StoreCustomer[] {
+export function bulkDeleteCustomers(customerIds: string[]): PublicCustomer[] {
   const store = getStore();
   const set = new Set(customerIds.map((id) => id.trim()));
   store.customers = (store.customers || []).filter((c) => !set.has(c.id));
   saveStore(store);
-  return store.customers;
+  return store.customers.map(sanitizeCustomer);
 }

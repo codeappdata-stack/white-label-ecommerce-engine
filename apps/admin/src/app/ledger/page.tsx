@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
-import { formatCurrency } from '@hg/core';
+import { formatCurrency, sanitizeSpreadsheetCell } from '@hg/core';
 import { activeTenantConfig } from '@/lib/tenant';
 import { TableSkeleton } from '@/components/Skeletons';
 
@@ -274,6 +274,15 @@ function LedgerContent() {
 
   // Export to Excel
   const handleExportExcel = () => {
+    const sanitizeRows = (list: Record<string, unknown>[]) =>
+      list.map((r) => {
+        const clean: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(r)) {
+          clean[k] = typeof v === 'string' ? sanitizeSpreadsheetCell(v) : v;
+        }
+        return clean;
+      });
+
     if (selectedCustomer) {
       // Single Customer Statement
       const rows = ledgerEntries.map((e) => {
@@ -303,7 +312,7 @@ function LedgerContent() {
         };
       });
 
-      const ws = XLSX.utils.json_to_sheet(rows);
+      const ws = XLSX.utils.json_to_sheet(sanitizeRows(rows));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Customer Ledger');
       const filename = `Ledger_${selectedCustomer.customerCode || selectedCustomer.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`;
@@ -323,7 +332,7 @@ function LedgerContent() {
         'Last Order Date': p.lastDate ? new Date(p.lastDate).toLocaleDateString('en-IN') : 'No Orders',
       }));
 
-      const ws = XLSX.utils.json_to_sheet(rows);
+      const ws = XLSX.utils.json_to_sheet(sanitizeRows(rows));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Party Wise Summary');
       const filename = `Ledger_Consolidated_Parties_${new Date().toISOString().slice(0, 10)}.xlsx`;
@@ -355,7 +364,7 @@ function LedgerContent() {
       `Thank you for your valued wholesale partnership!`,
     ].join('\n');
 
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
 
   return (

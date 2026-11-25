@@ -1,44 +1,68 @@
 import { NextResponse } from 'next/server';
-import { getSettings, updateSettings } from '@/lib/store';
+import { updateAdminPassword } from '@/lib/store';
+import { jsonError } from '@/lib/auth';
+import {
+  checkRateLimit,
+  constantTimeStringEqual,
+  corsHeadersFor,
+  getClientIp,
+} from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'POST, OPTIONS';
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
 }
 
 export async function POST(req: Request) {
+  const corsHeaders = corsHeadersFor(req, METHODS);
   try {
-    const { recoveryKey, newPassword } = await req.json();
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`auth:reset:${ip}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many recovery attempts. Please wait before trying again.' },
+        { status: 429, headers: { ...corsHeaders, 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
 
-    const expectedRecoveryKey = process.env.ADMIN_RECOVERY_KEY || 'HG-RESET-2026';
-
-    if (!recoveryKey || recoveryKey.trim() !== expectedRecoveryKey) {
+    const expectedRecoveryKey = process.env.ADMIN_RECOVERY_KEY?.trim();
+    if (!expectedRecoveryKey || expectedRecoveryKey.length < 8) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Invalid Master Recovery Key. Please enter the correct recovery key or run `npm run reset:password` on the server.',
+          error:
+            'HTTP password recovery is disabled because ADMIN_RECOVERY_KEY is not configured. Run `npm run reset:password -- <new-password>` on the server.',
+        },
+        { status: 503, headers: corsHeaders }
+      );
+    }
+
+    const body = await req.json();
+    const recoveryKey = typeof body?.recoveryKey === 'string' ? body.recoveryKey.trim() : '';
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword.trim() : '';
+
+    if (!recoveryKey || !constantTimeStringEqual(recoveryKey, expectedRecoveryKey)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Invalid Master Recovery Key. Check ADMIN_RECOVERY_KEY or run `npm run reset:password` on the server.',
         },
         { status: 401, headers: corsHeaders }
       );
     }
 
-    if (!newPassword || newPassword.trim().length < 4) {
+    if (newPassword.length < 8) {
       return NextResponse.json(
         {
           success: false,
-          error: 'New password must be at least 4 characters long.',
+          error: 'New password must be at least 8 characters long.',
         },
         { status: 400, headers: corsHeaders }
       );
     }
 
-    const cleanPassword = newPassword.trim();
-    updateSettings({ adminPassword: cleanPassword });
+    updateAdminPassword(newPassword);
 
     return NextResponse.json(
       {
@@ -47,7 +71,7 @@ export async function POST(req: Request) {
       },
       { headers: corsHeaders }
     );
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Failed to reset password');
   }
 }

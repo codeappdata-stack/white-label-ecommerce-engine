@@ -1,49 +1,104 @@
 import { NextResponse } from 'next/server';
-import { getSettings, updateSettings } from '@/lib/store';
+import { getSettings, updateAdminPassword, verifyAdminCredential } from '@/lib/store';
+import { isAdminAuthenticated, jsonError } from '@/lib/auth';
+import {
+  buildAdminCookieHeader,
+  buildClearAdminCookieHeader,
+  checkRateLimit,
+  corsHeadersFor,
+  getClientIp,
+  signAdminToken,
+} from '@/lib/security';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const METHODS = 'GET, POST, PUT, DELETE, OPTIONS';
 
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return NextResponse.json({}, { headers: corsHeadersFor(req, METHODS) });
+}
+
+export async function GET(req: Request) {
+  const corsHeaders = corsHeadersFor(req, METHODS);
+  return NextResponse.json({ authenticated: isAdminAuthenticated(req) }, { headers: corsHeaders });
 }
 
 export async function POST(req: Request) {
+  const corsHeaders = corsHeadersFor(req, METHODS);
   try {
-    const { password } = await req.json();
-    const settings = getSettings();
-    const validPassword = settings.adminPassword || 'admin123';
-
-    if (password === validPassword) {
-      return NextResponse.json({ success: true, message: 'Authenticated' }, { headers: corsHeaders });
-    } else {
-      return NextResponse.json({ success: false, error: 'Invalid Admin Access Key' }, { status: 401, headers: corsHeaders });
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`auth:post:${ip}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many login attempts. Please try again later.' },
+        { status: 429, headers: { ...corsHeaders, 'Retry-After': String(rl.retryAfterSec) } }
+      );
     }
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+
+    const body = await req.json();
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (verifyAdminCredential(password)) {
+      const hash = getSettings().adminPassword || '';
+      const token = signAdminToken(hash);
+      const res = NextResponse.json({ success: true, token }, { headers: corsHeaders });
+      res.headers.append('Set-Cookie', buildAdminCookieHeader(token, req));
+      return res;
+    }
+
+    return NextResponse.json(
+      { success: false, error: 'Invalid Admin Access Key' },
+      { status: 401, headers: corsHeaders }
+    );
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Authentication failed');
   }
 }
 
 export async function PUT(req: Request) {
+  const corsHeaders = corsHeadersFor(req, METHODS);
   try {
-    const { currentPassword, newPassword } = await req.json();
-    const settings = getSettings();
-    const validPassword = settings.adminPassword || 'admin123';
-
-    if (currentPassword !== validPassword) {
-      return NextResponse.json({ success: false, error: 'Current password incorrect' }, { status: 401, headers: corsHeaders });
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`auth:put:${ip}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many password change attempts. Try again later.' },
+        { status: 429, headers: { ...corsHeaders, 'Retry-After': String(rl.retryAfterSec) } }
+      );
     }
 
-    if (!newPassword || newPassword.length < 4) {
-      return NextResponse.json({ success: false, error: 'New password must be at least 4 characters' }, { status: 400, headers: corsHeaders });
+    const body = await req.json();
+    const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+
+    if (!verifyAdminCredential(currentPassword)) {
+      return NextResponse.json(
+        { success: false, error: 'Current password is incorrect' },
+        { status: 401, headers: corsHeaders }
+      );
     }
 
-    updateSettings({ adminPassword: newPassword });
-    return NextResponse.json({ success: true, message: 'Password updated successfully' }, { headers: corsHeaders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500, headers: corsHeaders });
+    if (newPassword.trim().length < 8) {
+      return NextResponse.json(
+        { success: false, error: 'New password must be at least 8 characters long' },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    updateAdminPassword(newPassword);
+    const updatedHash = getSettings().adminPassword || '';
+    const token = signAdminToken(updatedHash);
+    const res = NextResponse.json(
+      { success: true, token, message: 'Admin password updated successfully' },
+      { headers: corsHeaders }
+    );
+    res.headers.append('Set-Cookie', buildAdminCookieHeader(token, req));
+    return res;
+  } catch (err) {
+    return jsonError(err, req, METHODS, 'Could not update password');
   }
+}
+
+export async function DELETE(req: Request) {
+  const corsHeaders = corsHeadersFor(req, METHODS);
+  const res = NextResponse.json({ success: true }, { headers: corsHeaders });
+  res.headers.append('Set-Cookie', buildClearAdminCookieHeader(req));
+  return res;
 }
