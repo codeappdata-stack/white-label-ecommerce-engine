@@ -18,7 +18,7 @@ export async function OPTIONS(req: Request) {
 
 export async function GET(req: Request) {
   const corsHeaders = corsHeadersFor(req, METHODS);
-  return NextResponse.json({ authenticated: isAdminAuthenticated(req) }, { headers: corsHeaders });
+  return NextResponse.json({ authenticated: await isAdminAuthenticated(req) }, { headers: corsHeaders });
 }
 
 export async function POST(req: Request) {
@@ -35,8 +35,8 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const password = typeof body?.password === 'string' ? body.password : '';
-    if (verifyAdminCredential(password)) {
-      const hash = getSettings().adminPassword || '';
+    if (await verifyAdminCredential(password)) {
+      const hash = (await getSettings()).adminPassword || '';
       const token = signAdminToken(hash);
       const res = NextResponse.json({ success: true, token }, { headers: corsHeaders });
       res.headers.append('Set-Cookie', buildAdminCookieHeader(token, req));
@@ -68,7 +68,7 @@ export async function PUT(req: Request) {
     const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
     const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
 
-    if (!verifyAdminCredential(currentPassword)) {
+    if (!(await verifyAdminCredential(currentPassword))) {
       return NextResponse.json(
         { success: false, error: 'Current password is incorrect' },
         { status: 401, headers: corsHeaders }
@@ -82,8 +82,8 @@ export async function PUT(req: Request) {
       );
     }
 
-    updateAdminPassword(newPassword);
-    const updatedHash = getSettings().adminPassword || '';
+    await updateAdminPassword(newPassword);
+    const updatedHash = (await getSettings()).adminPassword || '';
     const token = signAdminToken(updatedHash);
     const res = NextResponse.json(
       { success: true, token, message: 'Admin password updated successfully' },

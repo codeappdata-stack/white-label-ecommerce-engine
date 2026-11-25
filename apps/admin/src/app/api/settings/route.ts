@@ -11,7 +11,7 @@ export async function OPTIONS(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const settings = getPublicSettings();
+    const settings = await getPublicSettings();
     return NextResponse.json(settings, { headers: corsHeadersFor(req, METHODS) });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Unable to load settings');
@@ -19,12 +19,12 @@ export async function GET(req: Request) {
 }
 
 async function handleUpdate(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
     const body = await req.json();
-    const updated = updateSettings({
+    const updated = await updateSettings({
       brandName: typeof body?.brandName === 'string' ? body.brandName : undefined,
       whatsappNumber: typeof body?.whatsappNumber === 'string' ? body.whatsappNumber : undefined,
       primaryColor: typeof body?.primaryColor === 'string' ? body.primaryColor : undefined,

@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const limitParam = searchParams.get('limit');
     const offsetParam = searchParams.get('offset');
-    let products = getProducts();
+    let products = await getProducts();
     if (limitParam) {
       const limit = Math.min(1000, Math.max(1, parseInt(limitParam, 10) || 200));
       const offset = Math.max(0, parseInt(offsetParam || '0', 10) || 0);
@@ -28,7 +28,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -41,9 +41,9 @@ export async function POST(req: Request) {
           { status: 400, headers: auth.corsHeaders }
         );
       }
-      const updated = bulkSaveProducts(body as SeedProduct[]);
+      const result = await bulkSaveProducts(body as SeedProduct[]);
       return NextResponse.json(
-        { success: true, count: body.length, products: updated },
+        { success: true, count: body.length, products: result.products },
         { headers: auth.corsHeaders }
       );
     }
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const updated = saveProduct(body as SeedProduct);
+    const updated = await saveProduct(body as SeedProduct);
     return NextResponse.json({ success: true, products: updated }, { headers: auth.corsHeaders });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Failed to save product');
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -96,7 +96,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const updated = bulkDeleteProducts(codes);
+    const updated = await bulkDeleteProducts(codes);
     return NextResponse.json(
       { success: true, count: codes.length, products: updated },
       { headers: auth.corsHeaders }

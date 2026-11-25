@@ -11,21 +11,21 @@
       "slug": "metal-box",
       "icon": "📦",
       "sortOrder": 1,
-      "imageUrl": "http://192.168.1.7:3000/uploads/photo-1795468023987-l9e6b.jpeg"
+      "imageUrl": ""
     },
     {
       "name": "DISTRIBUTION BOX",
       "slug": "distribution-box",
       "icon": "📦",
       "sortOrder": 2,
-      "imageUrl": "http://192.168.1.7:3000/uploads/photo-1795468045427-0xc1v.jpeg"
+      "imageUrl": ""
     },
     {
       "name": "SWITCH & ACCESSORIES",
       "slug": "switch-accessories",
       "icon": "⚡",
       "sortOrder": 3,
-      "imageUrl": "http://192.168.1.7:3000/uploads/photo-1795468063528-nmd48.jpeg"
+      "imageUrl": ""
     }
   ],
   "products": [
@@ -1200,7 +1200,7 @@
       "title": "Havery Gold",
       "subtitle": "",
       "badge": "⚡ SPECIAL OFFER",
-      "imageUrl": "http://192.168.1.7:3000/uploads/photo-1794943636116-kjjm8.jpeg",
+      "imageUrl": "",
       "backgroundColor": "#c91f31",
       "textColor": "#ffffff",
       "isActive": true,

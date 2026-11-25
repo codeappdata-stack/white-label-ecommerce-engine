@@ -101,7 +101,7 @@ export async function fetchCategories(): Promise<Category[]> {
   try {
     const apiPromise = fetch(`${getApiBaseUrl()}/api/categories`);
     const timeoutPromise = new Promise<Response>((_, reject) =>
-      setTimeout(() => reject(new Error('API timeout')), 2500)
+      setTimeout(() => reject(new Error('API timeout')), 8000)
     );
     const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
     if (res.ok) {
@@ -135,7 +135,7 @@ export async function fetchProducts(): Promise<Product[]> {
   try {
     const apiPromise = fetch(`${getApiBaseUrl()}/api/products`);
     const timeoutPromise = new Promise<Response>((_, reject) =>
-      setTimeout(() => reject(new Error('API timeout')), 2500)
+      setTimeout(() => reject(new Error('API timeout')), 8000)
     );
     const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
     if (res.ok) {
@@ -264,7 +264,7 @@ export async function fetchBanners(): Promise<CustomerBanner[]> {
   try {
     const apiPromise = fetch(`${getApiBaseUrl()}/api/banners`);
     const timeoutPromise = new Promise<Response>((_, reject) =>
-      setTimeout(() => reject(new Error('API timeout')), 2500)
+      setTimeout(() => reject(new Error('API timeout')), 8000)
     );
     const res = await (Promise.race([apiPromise, timeoutPromise]) as Promise<Response>);
     if (res.ok) {

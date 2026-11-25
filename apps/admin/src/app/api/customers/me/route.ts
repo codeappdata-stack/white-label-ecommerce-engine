@@ -11,7 +11,7 @@ export async function OPTIONS(req: Request) {
 export async function GET(req: Request) {
   const corsHeaders = corsHeadersFor(req, METHODS);
   try {
-    const actor = resolveAuthActor(req);
+    const actor = await resolveAuthActor(req);
     if (!actor || actor.role !== 'customer') {
       return NextResponse.json(
         { success: false, error: 'Unauthorized customer session' },

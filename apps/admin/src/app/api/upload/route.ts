@@ -4,10 +4,18 @@ import path from 'path';
 import { NextResponse } from 'next/server';
 import { jsonError, requireAdminAuth } from '@/lib/auth';
 import { corsHeadersFor } from '@/lib/security';
+import { getAdminSupabase, isSupabasePersistenceConfigured, STORAGE_BUCKET } from '@/lib/supabase';
+import { activeTenantConfig } from '@/lib/tenant';
 
 const METHODS = 'POST, OPTIONS';
 const UPLOAD_DIR = path.resolve(process.cwd(), 'public', 'uploads');
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const CONTENT_TYPES: Record<'.jpg' | '.png' | '.webp', string> = {
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
 
 function ensureUploadDir() {
   if (!fs.existsSync(UPLOAD_DIR)) {
@@ -54,7 +62,7 @@ export async function OPTIONS(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -67,7 +75,6 @@ export async function POST(req: Request) {
       );
     }
 
-    ensureUploadDir();
     const contentType = req.headers.get('content-type') || '';
     let buffer: Buffer;
 
@@ -117,6 +124,42 @@ export async function POST(req: Request) {
     }
 
     const safeName = `${crypto.randomUUID()}${ext}`;
+
+    if (isSupabasePersistenceConfigured()) {
+      const supabase = getAdminSupabase();
+      const tenantPrefix = (activeTenantConfig.id || 'havery-gold').replace(/[^a-z0-9-_]/gi, '');
+      const objectPath = `${tenantPrefix}/${safeName}`;
+      const mimeType = CONTENT_TYPES[ext];
+
+      let { error: uploadError } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(objectPath, buffer, { contentType: mimeType, upsert: false });
+
+      if (uploadError && /not found/i.test(uploadError.message || '')) {
+        await supabase.storage.createBucket(STORAGE_BUCKET, {
+          public: true,
+          fileSizeLimit: MAX_UPLOAD_BYTES,
+          allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        });
+        const retry = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(objectPath, buffer, { contentType: mimeType, upsert: false });
+        uploadError = retry.error;
+      }
+
+      if (uploadError) {
+        console.error('[HG Upload] Supabase storage error:', uploadError.message);
+        return NextResponse.json(
+          { error: 'Cloud image upload failed' },
+          { status: 503, headers: auth.corsHeaders }
+        );
+      }
+
+      const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(objectPath);
+      return NextResponse.json({ success: true, url: pub.publicUrl }, { headers: auth.corsHeaders });
+    }
+
+    ensureUploadDir();
     const filePath = path.join(UPLOAD_DIR, safeName);
     await fs.promises.writeFile(filePath, buffer, { mode: 0o644 });
 

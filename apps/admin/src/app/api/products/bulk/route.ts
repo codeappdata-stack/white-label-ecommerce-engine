@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
-import { getStore, saveStore, bulkSaveProducts } from '@/lib/store';
+import { bulkSaveProducts, getStore } from '@/lib/store';
 import { SeedProduct } from '@hg/database';
 import { resolveBrandAlias, resolveSeriesAlias, sanitizeSpreadsheetCell } from '@hg/core';
 import { jsonError, requireAdminAuth } from '@/lib/auth';
@@ -253,7 +253,7 @@ function sanitizeRowForExport<T extends Record<string, unknown>>(rows: T[]): Rec
  * GET: Download Updated Excel / CSV Product Template OR Export Current Catalog
  */
 export async function GET(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -266,7 +266,7 @@ export async function GET(req: Request) {
     let filePrefix = 'hg_store_products_template';
 
     if (action === 'export') {
-      const store = getStore();
+      const store = await getStore();
       sheetName = 'Product Catalog';
       const today = new Date().toISOString().slice(0, 10);
       filePrefix = `hg_store_products_catalog_${today}`;
@@ -354,7 +354,7 @@ export async function GET(req: Request) {
  * Mode: 'skip' (default - ignores existing duplicates) | 'update' (overwrites prices/details)
  */
 export async function POST(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -457,57 +457,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // Auto-create any new categories or brands specified in the bulk file
-    const store = getStore();
-    let storeChanged = false;
-
-    for (const p of parsedProducts) {
-      // 1. Category check
-      if (p.categoryName) {
-        const catExists = store.categories.some(
-          (c) => c.name.toLowerCase() === p.categoryName.toLowerCase()
-        );
-        if (!catExists) {
-          const newSlug = p.categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          store.categories.push({
-            name: p.categoryName,
-            slug: newSlug,
-            icon: '▤',
-            sortOrder: store.categories.length + 1,
-          });
-          storeChanged = true;
-        }
-      }
-
-      // 2. Brand check
-      if (p.brand) {
-        if (!store.brands) store.brands = [];
-        const brandMatch = store.brands.find(
-          (b) => b.name.toLowerCase() === p.brand?.toLowerCase()
-        );
-        if (!brandMatch) {
-          const brandSlug = p.brand.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          store.brands.push({
-            name: p.brand,
-            slug: brandSlug,
-            alias: (p as any).brandAlias || resolveBrandAlias(p.brand),
-            icon: '🏷️',
-            sortOrder: store.brands.length + 1,
-          });
-          storeChanged = true;
-        } else if ((p as any).brandAlias && !brandMatch.alias) {
-          brandMatch.alias = (p as any).brandAlias;
-          storeChanged = true;
-        }
-      }
-    }
-
-    if (storeChanged) {
-      saveStore(store);
-    }
-
-    // Save products into store according to chosen mode ('skip' or 'update')
-    const result = bulkSaveProducts(parsedProducts, mode);
+    // Save categories, brands, and products atomically according to chosen mode ('skip' or 'update')
+    const result = await bulkSaveProducts(parsedProducts, mode, {
+      autoRegisterTaxonomy: true,
+      resolveBrandAlias,
+    });
 
     // Build human-friendly summary message
     let message = '';
@@ -539,8 +493,8 @@ export async function POST(req: Request) {
         message,
         mode,
         products: result.products,
-        categories: store.categories,
-        brands: store.brands,
+        categories: result.categories,
+        brands: result.brands,
       },
       { headers: auth.corsHeaders }
     );

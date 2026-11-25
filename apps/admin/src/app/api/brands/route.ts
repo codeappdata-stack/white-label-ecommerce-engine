@@ -12,7 +12,7 @@ export async function OPTIONS(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const brands = getBrands();
+    const brands = await getBrands();
     return NextResponse.json(brands, { headers: corsHeadersFor(req, METHODS) });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Unable to load brands');
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       imageUrl = checked.data;
     }
 
-    const updated = saveBrand({
+    const updated = await saveBrand({
       name: body.name.trim().slice(0, 100),
       slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
       alias: typeof body.alias === 'string' ? body.alias.trim().slice(0, 20) : undefined,
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -81,12 +81,12 @@ export async function DELETE(req: Request) {
     }
 
     if (bodyNames.length > 0) {
-      const updated = bulkDeleteBrands(bodyNames.slice(0, 500));
+      const updated = await bulkDeleteBrands(bodyNames.slice(0, 500));
       return NextResponse.json({ success: true, brands: updated }, { headers: auth.corsHeaders });
     }
 
     if (queryName) {
-      const updated = deleteBrand(queryName);
+      const updated = await deleteBrand(queryName);
       return NextResponse.json({ success: true, brands: updated }, { headers: auth.corsHeaders });
     }
 

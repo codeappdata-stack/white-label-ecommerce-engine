@@ -12,7 +12,7 @@ export async function OPTIONS(req: Request) {
 export async function GET(req: Request) {
   const corsHeaders = corsHeadersFor(req, METHODS);
   try {
-    const actor = resolveAuthActor(req);
+    const actor = await resolveAuthActor(req);
     if (!actor) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: authentication required' },
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const limitParam = searchParams.get('limit');
     const offsetParam = searchParams.get('offset');
-    let orders = getOrders();
+    let orders = await getOrders();
 
     if (actor.role === 'customer') {
       const ownPhone = actor.customer.phone.replace(/[^0-9]/g, '').slice(-10);
@@ -57,7 +57,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const corsHeaders = corsHeadersFor(req, METHODS);
   try {
-    const actor = resolveAuthActor(req);
+    const actor = await resolveAuthActor(req);
     if (!actor) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: approved customer or admin session required to place orders' },
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const created = addOrder(
+    const created = await addOrder(
       body,
       actor.role === 'customer'
         ? {
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -96,7 +96,7 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = updateOrderStatus(orderId, status as 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled');
+    const updated = await updateOrderStatus(orderId, status as 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled');
     return NextResponse.json({ success: true, orders: updated }, { headers: auth.corsHeaders });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Could not update order');

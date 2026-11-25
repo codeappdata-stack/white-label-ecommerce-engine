@@ -14,19 +14,19 @@ export type AuthActor =
   | { role: 'admin' }
   | { role: 'customer'; customer: PublicCustomer; internalCustomer: StoreCustomer };
 
-export function isAdminAuthenticated(req: Request): boolean {
+export async function isAdminAuthenticated(req: Request): Promise<boolean> {
   const token = extractBearerToken(req) || parseCookieValue(req, ADMIN_COOKIE_NAME);
   if (!token) return false;
   try {
-    const hash = getSettings().adminPassword || '';
+    const hash = (await getSettings()).adminPassword || '';
     return verifyAdminToken(token, hash);
   } catch {
     return false;
   }
 }
 
-export function resolveAuthActor(req: Request): AuthActor | null {
-  if (isAdminAuthenticated(req)) {
+export async function resolveAuthActor(req: Request): Promise<AuthActor | null> {
+  if (await isAdminAuthenticated(req)) {
     return { role: 'admin' };
   }
   const bearer = extractBearerToken(req);
@@ -34,7 +34,7 @@ export function resolveAuthActor(req: Request): AuthActor | null {
   const decoded = verifyCustomerTokenPayload(bearer);
   if (!decoded) return null;
   try {
-    const customer = findCustomerByIdInternal(decoded.id);
+    const customer = await findCustomerByIdInternal(decoded.id);
     if (!customer || customer.status !== 'approved') return null;
     if (passwordVersion(customer.password) !== decoded.pv) return null;
     return { role: 'customer', customer: sanitizeCustomer(customer), internalCustomer: customer };
@@ -43,12 +43,12 @@ export function resolveAuthActor(req: Request): AuthActor | null {
   }
 }
 
-export function requireAdminAuth(
+export async function requireAdminAuth(
   req: Request,
   methods = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
-): { ok: true; corsHeaders: Record<string, string> } | { ok: false; response: NextResponse } {
+): Promise<{ ok: true; corsHeaders: Record<string, string> } | { ok: false; response: NextResponse }> {
   const corsHeaders = corsHeadersFor(req, methods);
-  if (!isAdminAuthenticated(req)) {
+  if (!(await isAdminAuthenticated(req))) {
     return {
       ok: false,
       response: NextResponse.json(

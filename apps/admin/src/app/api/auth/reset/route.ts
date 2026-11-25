@@ -62,7 +62,7 @@ export async function POST(req: Request) {
       );
     }
 
-    updateAdminPassword(newPassword);
+    await updateAdminPassword(newPassword);
 
     return NextResponse.json(
       {

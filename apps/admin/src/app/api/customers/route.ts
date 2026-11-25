@@ -15,14 +15,14 @@ export async function OPTIONS(req: Request) {
 }
 
 export async function GET(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
     const { searchParams } = new URL(req.url);
     const limitParam = searchParams.get('limit');
     const offsetParam = searchParams.get('offset');
-    let customers = getCustomers();
+    let customers = await getCustomers();
     if (limitParam) {
       const limit = Math.min(500, Math.max(1, parseInt(limitParam, 10) || 100));
       const offset = Math.max(0, parseInt(offsetParam || '0', 10) || 0);
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { customer, defaultPassword, isNew } = registerCustomer({
+    const { customer, defaultPassword, isNew } = await registerCustomer({
       name: body.name,
       phone: body.phone,
       gstin: typeof body?.gstin === 'string' ? body.gstin : undefined,
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -88,7 +88,7 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = updateCustomerStatus(customerId, status as 'approved' | 'rejected' | 'pending');
+    const updated = await updateCustomerStatus(customerId, status as 'approved' | 'rejected' | 'pending');
     return NextResponse.json({ success: true, customers: updated }, { headers: auth.corsHeaders });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Failed to update customer status');
@@ -96,7 +96,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -129,7 +129,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const updated = bulkDeleteCustomers(ids);
+    const updated = await bulkDeleteCustomers(ids);
     return NextResponse.json(
       { success: true, count: ids.length, customers: updated },
       { headers: auth.corsHeaders }

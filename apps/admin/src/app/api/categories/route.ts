@@ -13,7 +13,7 @@ export async function OPTIONS(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const categories = getCategories();
+    const categories = await getCategories();
     return NextResponse.json(categories, { headers: corsHeadersFor(req, METHODS) });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Unable to load categories');
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 }
 
 async function handleUpsert(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -58,7 +58,7 @@ async function handleUpsert(req: Request) {
       imageUrl: safeImageUrl,
     };
 
-    const updated = saveCategory(category, typeof body.oldName === 'string' ? body.oldName : undefined);
+    const updated = await saveCategory(category, typeof body.oldName === 'string' ? body.oldName : undefined);
     return NextResponse.json({ success: true, categories: updated }, { headers: auth.corsHeaders });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Failed to save category');
@@ -74,7 +74,7 @@ export async function PUT(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -111,7 +111,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const updated = bulkDeleteCategories(targets);
+    const updated = await bulkDeleteCategories(targets);
     return NextResponse.json(
       { success: true, count: targets.length, categories: updated },
       { headers: auth.corsHeaders }

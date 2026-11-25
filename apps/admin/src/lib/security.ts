@@ -79,6 +79,9 @@ function getSessionSecret(): string {
   if (envSecret && envSecret.trim().length >= 32) {
     return envSecret.trim();
   }
+  if (process.env.VERCEL === '1') {
+    throw new Error('ADMIN_SESSION_SECRET (>= 32 chars) must be configured on Vercel.');
+  }
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }

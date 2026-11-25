@@ -28,7 +28,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       backgroundColor: '#f5f6f8',
     },
     contact: {
-      whatsappNumber: '919876543210',
+      whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '917733004475',
     },
     supabase: {
       url: process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://demo-haverygold.supabase.co',

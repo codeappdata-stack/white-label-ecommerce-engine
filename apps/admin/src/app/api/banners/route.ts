@@ -12,7 +12,7 @@ export async function OPTIONS(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const banners = getBanners();
+    const banners = await getBanners();
     return NextResponse.json(banners, { headers: corsHeadersFor(req, METHODS) });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Unable to load banners');
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       safeImageUrl = checked.data;
     }
 
-    const updated = saveBanner({
+    const updated = await saveBanner({
       id: typeof body.id === 'string' ? body.id : undefined,
       title: body.title.trim().slice(0, 150),
       subtitle: typeof body.subtitle === 'string' ? body.subtitle.slice(0, 300) : '',
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const auth = requireAdminAuth(req, METHODS);
+  const auth = await requireAdminAuth(req, METHODS);
   if (!auth.ok) return auth.response;
 
   try {
@@ -75,7 +75,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const updated = deleteBanner(id);
+    const updated = await deleteBanner(id);
     return NextResponse.json({ success: true, banners: updated }, { headers: auth.corsHeaders });
   } catch (err) {
     return jsonError(err, req, METHODS, 'Failed to delete banner');

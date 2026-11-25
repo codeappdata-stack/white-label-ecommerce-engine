@@ -33,7 +33,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = verifyCustomerLogin(phone, password);
+    const result = await verifyCustomerLogin(phone, password);
     if (result.success && result.internalCustomer && result.customer) {
       const token = signCustomerToken(result.internalCustomer);
       return NextResponse.json(
