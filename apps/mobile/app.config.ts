@@ -60,6 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: tenant.brandName,
     slug: tenant.id,
+    owner: process.env.EAS_OWNER || 'kpc080s-team',
     version: tenant.version,
     orientation: 'portrait',
     icon: iconRelativePath,
@@ -95,7 +96,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supabaseAnonKey: tenant.supabase.anonKey,
       apiUrl: process.env.EXPO_PUBLIC_API_URL,
       eas: {
-        projectId: process.env.EAS_PROJECT_ID,
+        projectId: process.env.EAS_PROJECT_ID || 'e8693af3-0153-49b2-b492-a2a3e360cc5e',
       },
     },
   };
